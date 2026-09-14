@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="备考中心" />
+  <meta name="description" content="离线备考工具集：刷题、错题、番茄钟、背单词、申论素材" />
+  <title>备考指挥中心</title>
+  <link rel="stylesheet" href="assets/shared.css" />
+  <style>
+    .hero {
+      margin-bottom: 18px;
+    }
+    .hero h2 {
+      margin: 0 0 6px;
+      font-size: 28px;
+      letter-spacing: -0.04em;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      max-width: 42ch;
+    }
+    .module-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .module {
+      display: block;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+      text-decoration: none;
+      color: inherit;
+      transition: 0.15s ease;
+      min-height: 148px;
+      position: relative;
+      overflow: hidden;
+    }
+    .module:hover {
+      transform: translateY(-2px);
+      border-color: #d6d0c4;
+      text-decoration: none;
+    }
+    .module .icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 18px;
+      margin-bottom: 12px;
+    }
+    .module h3 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .module p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .module .num {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      background: var(--bg-deep);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+    .i-teal { background: var(--accent-soft); color: var(--accent); }
+    .i-red { background: var(--danger-soft); color: var(--danger); }
+    .i-blue { background: var(--info-soft); color: var(--info); }
+    .i-amber { background: var(--warn-soft); color: var(--warn); }
+    .i-green { background: var(--success-soft); color: var(--success); }
+    .quick {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 16px;
+    }
+    @media (max-width: 560px) {
+      .quick { grid-template-columns: 1fr; }
+      .hero h2 { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell wide">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark">考</div>
+        <div>
+          <h1>备考指挥中心</h1>
+          <p class="sub">九个独立模块 · 可手机/iPad 使用 · 数据存本机</p>
+        </div>
+      </div>
+      <div class="row tight">
+        <span class="badge teal" id="todayBadge">今日 —</span>
+      </div>
+    </div>
+
+    <div class="card hero">
+      <h2>把备考拆成可执行的模块</h2>
+      <p>刷题、错题、专项、专注、打卡、背词、挖空、时政、申论——每个工具单独打开，互不干扰，数据都存在浏览器本地。</p>
+      <div class="stat-grid mt-16">
+        <div class="stat"><div class="k">可用模块</div><div class="v">9</div></div>
+        <div class="stat"><div class="k">数据存储</div><div class="v sm">localStorage</div></div>
+        <div class="stat"><div class="k">联网要求</div><div class="v sm">完全离线</div></div>
+        <div class="stat"><div class="k">倒计时</div><div class="v sm" id="countdownVal">未设置</div></div>
+      </div>
+      <div class="quick">
+        <div class="card" style="box-shadow:none;margin:0">
+          <h3>考试日</h3>
+          <div class="field" style="margin:8px 0 0">
+            <input type="date" id="examDate" />
+          </div>
+        </div>
+        <div class="card" style="box-shadow:none;margin:0">
+          <h3>今日状态</h3>
+          <p class="muted mt-8" id="statusLine">打开模块开始记录</p>
+        </div>
+        <div class="card" style="box-shadow:none;margin:0">
+          <h3>本地数据</h3>
+          <div class="row mt-8">
+            <button class="btn sm" id="exportAll">导出备份</button>
+            <button class="btn sm" id="importAll">导入备份</button>
+            <button class="btn sm danger" id="clearConfirm">清空全部</button>
+          </div>
+          <input type="file" id="importFile" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+    </div>
+
+    <div class="module-grid">
+      <a class="module" href="01-quiz/index.html">
+        <span class="num">01</span>
+        <div class="icon i-teal">题</div>
+        <h3>本地刷题工作台</h3>
+        <p>粘贴题目自动解析，章节/随机练习，错题自动归档，正确率统计。</p>
+      </a>
+      <a class="module" href="02-wrongbook/index.html">
+        <span class="num">02</span>
+        <div class="icon i-red">错</div>
+        <h3>考研错题本</h3>
+        <p>错题录入与标签，按知识点/时间组卷，可打印错题卷。</p>
+      </a>
+      <a class="module" href="03-xingce/index.html">
+        <span class="num">03</span>
+        <div class="icon i-blue">行</div>
+        <h3>行测专项训练</h3>
+        <p>言语/判断/数量/资料/常识分模块练，标记不确定，薄弱分析。</p>
+      </a>
+      <a class="module" href="04-pomodoro/index.html">
+        <span class="num">04</span>
+        <div class="icon i-amber">专</div>
+        <h3>精力番茄钟</h3>
+        <p>任务精力值、压力反馈、学习日历热力图、考研倒计时。</p>
+      </a>
+      <a class="module" href="05-checkin/index.html">
+        <span class="num">05</span>
+        <div class="icon i-green">卡</div>
+        <h3>学习打卡统计</h3>
+        <p>每日时长与完成度、心情反思、周月柱状图与趋势。</p>
+      </a>
+      <a class="module" href="06-words/index.html">
+        <span class="num">06</span>
+        <div class="icon i-teal">词</div>
+        <h3>离线背单词</h3>
+        <p>内置考研核心词库，闪卡 + 拼写，艾宾浩斯复习调度。</p>
+      </a>
+      <a class="module" href="07-cloze/index.html">
+        <span class="num">07</span>
+        <div class="icon i-blue">卡</div>
+        <h3>闪卡挖空背诵</h3>
+        <p>录入知识点，自动挖空生成填空版，遮挡自测与掌握度。</p>
+      </a>
+      <a class="module" href="08-shizheng/index.html">
+        <span class="num">08</span>
+        <div class="icon i-red">政</div>
+        <h3>时政热点拆解</h3>
+        <p>政治/经济/社会/文化/生态五维度拆解，预测出题角度。</p>
+      </a>
+      <a class="module" href="09-shenlun/index.html">
+        <span class="num">09</span>
+        <div class="icon i-amber">素</div>
+        <h3>申论素材库</h3>
+        <p>金句案例政策表述入库，标签搜索，随机抽素材练习。</p>
+      </a>
+    </div>
+
+    <p class="footer-note">所有工具均为纯前端离线应用 · 数据只存在本机浏览器 · 建议定期导出备份</p>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const KEY = 'exam_hub';
+    const state = JSON.parse(localStorage.getItem(KEY) || '{}');
+
+    const toast = (msg) => {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 1800);
+    };
+
+    const dayKey = (d = new Date()) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+
+    function daysLeft(dateStr) {
+      if (!dateStr) return null;
+      const target = new Date(dateStr + 'T00:00:00');
+      const today = new Date(dayKey() + 'T00:00:00');
+      return Math.ceil((target - today) / 86400000);
+    }
+
+    function render() {
+      document.getElementById('todayBadge').textContent = '今日 ' + dayKey();
+      const dateInput = document.getElementById('examDate');
+      dateInput.value = state.examDate || '';
+      const left = daysLeft(state.examDate);
+      const cd = document.getElementById('countdownVal');
+      if (left === null) {
+        cd.textContent = '未设置';
+      } else if (left > 0) {
+        cd.textContent = left + ' 天';
+      } else if (left === 0) {
+        cd.textContent = '今天考';
+      } else {
+        cd.textContent = '已过 ' + Math.abs(left) + ' 天';
+      }
+
+      const parts = [];
+      const focus = JSON.parse(localStorage.getItem('exam_pomodoro') || '{}');
+      const checkin = JSON.parse(localStorage.getItem('exam_checkin') || '{}');
+      const quiz = JSON.parse(localStorage.getItem('exam_quiz') || '{}');
+      const today = dayKey();
+      if (focus.todayMinutes) parts.push('专注 ' + focus.todayMinutes + ' 分钟');
+      if (checkin.entries && checkin.entries[today]) parts.push('已打卡');
+      const wrongCount = (quiz.wrongIds || []).length;
+      if (wrongCount) parts.push('错题 ' + wrongCount + ' 题');
+      document.getElementById('statusLine').textContent = parts.length ? parts.join(' · ') : '打开模块开始记录';
+    }
+
+    document.getElementById('examDate').addEventListener('change', (e) => {
+      state.examDate = e.target.value || '';
+      localStorage.setItem(KEY, JSON.stringify(state));
+      // sync to other tools that read exam date
+      const focus = JSON.parse(localStorage.getItem('exam_pomodoro') || '{}');
+      focus.examDate = state.examDate;
+      localStorage.setItem('exam_pomodoro', JSON.stringify(focus));
+      render();
+      toast('考试日已更新');
+    });
+
+    document.getElementById('exportAll').addEventListener('click', () => {
+      const dump = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('exam_')) dump[k] = localStorage.getItem(k);
+      }
+      dump._meta = { app: 'exam-tools', version: 1, exportedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `备考工具备份-${dayKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast('已导出备份');
+    });
+
+    document.getElementById('importAll').addEventListener('click', () => {
+      document.getElementById('importFile').click();
+    });
+
+    document.getElementById('importFile').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data || typeof data !== 'object') throw new Error('bad format');
+        let n = 0;
+        Object.keys(data).forEach((k) => {
+          if (k === '_meta') return;
+          if (!k.startsWith('exam_')) return;
+          const v = data[k];
+          if (typeof v !== 'string') return;
+          localStorage.setItem(k, v);
+          n += 1;
+        });
+        if (!n) {
+          toast('文件里没有 exam_* 备份数据');
+        } else {
+          toast(`已导入 ${n} 项，请刷新各模块`);
+          setTimeout(() => location.reload(), 900);
+        }
+      } catch (_) {
+        toast('导入失败：请选择本工具导出的 JSON');
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('clearConfirm').addEventListener('click', () => {
+      if (!confirm('确定清空本页工具全部本地数据？此操作不可恢复。')) return;
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('exam_')) keys.push(k);
+      }
+      keys.forEach((k) => localStorage.removeItem(k));
+      render();
+      toast('已清空本地数据');
+    });
+
+    render();
+  </script>
+</body>
+</html>

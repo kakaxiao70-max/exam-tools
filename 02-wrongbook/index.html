@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>考研错题本</title>
+  <link rel="stylesheet" href="../assets/shared.css" />
+  <style>
+    .filter-bar { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+    .wrong-card.done { opacity:0.55; }
+    .paper { background:#fff; border:1px dashed #cfc8bb; border-radius:var(--radius); padding:24px; }
+    .paper h1 { font-size:20px; margin:0 0 8px; text-align:center; }
+    .paper .meta { text-align:center; color:var(--muted); font-size:12px; margin-bottom:18px; }
+    .paper .item { margin-bottom:18px; page-break-inside:avoid; }
+    .paper .item .q { font-weight:650; margin-bottom:6px; }
+    .paper .item .opts { color:var(--ink-2); font-size:13px; }
+    .paper .item .ans { margin-top:6px; font-size:12px; color:var(--muted); }
+    @media print {
+      body { background:#fff; }
+      .no-print { display:none !important; }
+      .shell { max-width:none; padding:0; }
+      .card { border:0; box-shadow:none; padding:0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar no-print">
+      <div class="brand">
+        <div class="brand-mark">错</div>
+        <div>
+          <h1>考研错题本</h1>
+          <p class="sub">录入 · 标签 · 组卷打印</p>
+        </div>
+      </div>
+      <a class="back" href="../index.html">← 指挥中心</a>
+    </div>
+
+    <div class="tabs no-print" id="tabs">
+      <button data-tab="list" class="active">错题</button>
+      <button data-tab="add">录入</button>
+      <button data-tab="paper">组卷</button>
+    </div>
+
+    <section id="tab-list" class="no-print">
+      <div class="card">
+        <div class="filter-bar">
+          <input id="search" placeholder="搜索题干 / 标签" style="flex:1;min-width:160px" />
+          <select id="subjectFilter"><option value="">全部科目</option></select>
+          <select id="tagFilter"><option value="">全部标签</option></select>
+          <select id="statusFilter">
+            <option value="">全部状态</option>
+            <option value="open">待复习</option>
+            <option value="done">已掌握</option>
+          </select>
+        </div>
+        <div class="list" id="list"></div>
+      </div>
+    </section>
+
+    <section id="tab-add" class="hidden no-print">
+      <div class="card">
+        <h2>录入错题</h2>
+        <div class="field"><label>科目</label><input id="fSubject" placeholder="如：数学二 / 英语一 / 政治" value="政治" /></div>
+        <div class="field"><label>题干</label><textarea id="fStem" placeholder="粘贴题干…"></textarea></div>
+        <div class="field"><label>选项（每行一个，可空）</label><textarea id="fOpts" rows="4" placeholder="A. xxx&#10;B. xxx"></textarea></div>
+        <div class="grid-2">
+          <div class="field"><label>正确答案</label><input id="fAnswer" placeholder="如 A 或文字答案" /></div>
+          <div class="field"><label>我的错误答案</label><input id="fWrong" placeholder="如 B" /></div>
+        </div>
+        <div class="field"><label>知识点 / 标签（逗号分隔）</label><input id="fTags" placeholder="如：马原,唯物论" /></div>
+        <div class="field"><label>错因与解析</label><textarea id="fNote" rows="3" placeholder="为什么错、正确思路…"></textarea></div>
+        <div class="row">
+          <button class="btn primary" id="saveBtn">保存错题</button>
+          <button class="btn" id="saveKeepBtn">保存并继续</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-paper" class="hidden">
+      <div class="card no-print">
+        <h2>生成错题卷</h2>
+        <div class="field"><label>试卷标题</label><input id="pTitle" value="我的错题强化卷" /></div>
+        <div class="grid-2">
+          <div class="field"><label>题量</label>
+            <select id="pCount">
+              <option value="5">5 题</option>
+              <option value="10" selected>10 题</option>
+              <option value="20">20 题</option>
+              <option value="999">全部</option>
+            </select>
+          </div>
+          <div class="field"><label>筛选科目</label><select id="pSubject"><option value="">全部</option></select></div>
+        </div>
+        <div class="field"><label>只含标签（可空）</label><input id="pTag" placeholder="如：马原" /></div>
+        <div class="row">
+          <button class="btn primary" id="genBtn">生成试卷</button>
+          <button class="btn" id="printBtn" disabled>打印 / 导出 PDF</button>
+        </div>
+      </div>
+      <div id="paperBox" class="mt-12"></div>
+    </section>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

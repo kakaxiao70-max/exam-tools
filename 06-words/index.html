@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>离线背单词</title>
+  <link rel="stylesheet" href="../assets/shared.css" />
+  <style>
+    .flash {
+      min-height: 220px;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      text-align:center; gap:10px;
+      cursor:pointer; user-select:none;
+      background: linear-gradient(180deg,#fff,#faf8f4);
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 28px 16px;
+    }
+    .word { font-size: 36px; font-weight: 750; letter-spacing: -0.03em; }
+    .phonetic { color: var(--muted); font-size: 14px; }
+    .meaning { font-size: 16px; font-weight: 600; line-height: 1.5; }
+    .example { color: var(--ink-2); font-size: 13px; max-width: 36ch; }
+    .hint { font-size: 12px; color: var(--muted); }
+    .spell-input { text-align:center; font-size: 20px; letter-spacing: 2px; font-weight:650; }
+    .rating { display:grid; grid-template-columns: repeat(4,1fr); gap:8px; margin-top:12px; }
+    .rating .btn { width:100%; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark">词</div>
+        <div>
+          <h1>离线背单词</h1>
+          <p class="sub">闪卡 · 拼写 · 艾宾浩斯复习</p>
+        </div>
+      </div>
+      <a class="back" href="../index.html">← 指挥中心</a>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button data-tab="study" class="active">学习</button>
+      <button data-tab="spell">拼写</button>
+      <button data-tab="bank">词库</button>
+      <button data-tab="stats">进度</button>
+    </div>
+
+    <section id="tab-study">
+      <div class="card">
+        <div class="row spread mb-12">
+          <div class="row tight">
+            <span class="badge teal" id="queueBadge">待复习 0</span>
+            <span class="badge info" id="newBadge">今日新词 0/10</span>
+          </div>
+          <button class="btn sm" id="flipBtn">翻面</button>
+        </div>
+        <div class="flash" id="flash">
+          <div class="hint">点击卡片或「翻面」查看释义</div>
+        </div>
+        <div class="rating hidden" id="rating">
+          <button class="btn" data-r="0">忘了</button>
+          <button class="btn" data-r="1">模糊</button>
+          <button class="btn" data-r="2">记得</button>
+          <button class="btn primary" data-r="3">秒了</button>
+        </div>
+        <p class="muted mt-12">评分将按遗忘曲线安排下次复习：忘了≈10分钟，模糊≈1天，记得≈2天，秒了≈4天，并随间隔递增。</p>
+      </div>
+    </section>
+
+    <section id="tab-spell" class="hidden">
+      <div class="card">
+        <div class="row spread mb-12">
+          <h2 style="margin:0">拼写检测</h2>
+          <span class="muted" id="spellScore">0 / 0</span>
+        </div>
+        <div class="muted mb-8" id="spellPrompt">—</div>
+        <div class="field">
+          <input class="spell-input" id="spellInput" autocomplete="off" placeholder="输入英文单词" />
+        </div>
+        <div class="row">
+          <button class="btn primary" id="spellCheck">检查</button>
+          <button class="btn" id="spellSkip">看答案</button>
+          <button class="btn ghost" id="spellNext">下一词</button>
+        </div>
+        <div id="spellFeedback" class="mt-12"></div>
+      </div>
+    </section>
+
+    <section id="tab-bank" class="hidden">
+      <div class="card">
+        <div class="row spread">
+          <h2 style="margin:0">词库管理</h2>
+          <div class="row tight">
+            <button class="btn sm" id="addWordBtn">加词</button>
+            <button class="btn sm" id="importCsv">导入 CSV</button>
+          </div>
+        </div>
+        <div class="field mt-12">
+          <input id="searchWord" placeholder="搜索单词 / 释义" />
+        </div>
+        <div class="list" id="wordList"></div>
+      </div>
+    </section>
+
+    <section id="tab-stats" class="hidden">
+      <div class="card">
+        <h2>掌握进度</h2>
+        <div class="stat-grid">
+          <div class="stat"><div class="k">词库总量</div><div class="v" id="stTotal">0</div></div>
+          <div class="stat"><div class="k">学习中</div><div class="v" id="stLearning">0</div></div>
+          <div class="stat"><div class="k">已掌握</div><div class="v" id="stMastered">0</div></div>
+          <div class="stat"><div class="k">待复习</div><div class="v" id="stDue">0</div></div>
+        </div>
+        <div class="progress mt-16"><span id="masterBar" style="width:0%"></span></div>
+        <p class="muted mt-8">间隔 ≥ 21 天或评分连续 3 次「秒了/记得」视作掌握。</p>
+      </div>
+    </section>
+  </div>
+
+  <input type="file" id="csvFile" accept=".csv,.txt" class="hidden" />
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

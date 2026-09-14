@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>时政热点拆解</title>
+  <link rel="stylesheet" href="../assets/shared.css" />
+  <style>
+    .dims { display:grid; gap:8px; }
+    .dim {
+      border:1px solid var(--line); border-radius:var(--radius-sm); padding:12px;
+      background:#fff;
+    }
+    .dim h4 { margin:0 0 6px; font-size:13px; display:flex; align-items:center; gap:6px; }
+    .dim textarea { min-height:64px; }
+    .hot-item.open .dims-full { display:none; }
+    .hot-item.expanded .dims-full { display:grid; gap:8px; margin-top:10px; }
+    .angle { font-size:12px; color:var(--ink-2); background:var(--bg-deep); border-radius:8px; padding:8px 10px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark">政</div>
+        <div>
+          <h1>时政热点拆解</h1>
+          <p class="sub">五维度分析 · 出题角度预测</p>
+        </div>
+      </div>
+      <a class="back" href="../index.html">← 指挥中心</a>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button data-tab="list" class="active">热点</button>
+      <button data-tab="add">录入拆解</button>
+    </div>
+
+    <section id="tab-list">
+      <div class="card">
+        <div class="row mb-12">
+          <input id="search" class="grow" placeholder="搜索标题 / 关键词 / 标签" />
+        </div>
+        <div class="chips mb-12" id="dimChips"></div>
+        <div class="list" id="hotList"></div>
+      </div>
+    </section>
+
+    <section id="tab-add" class="hidden">
+      <div class="card">
+        <h2 id="formTitle">录入热点</h2>
+        <div class="field"><label>标题</label><input id="fTitle" placeholder="如：加快发展新质生产力" /></div>
+        <div class="field"><label>日期</label><input type="date" id="fDate" /></div>
+        <div class="field"><label>来源 / 政策文件</label><input id="fSource" placeholder="如：二十届三中全会 / 新华社" /></div>
+        <div class="field"><label>摘要</label><textarea id="fSummary" rows="3" placeholder="核心内容一句话或一段话"></textarea></div>
+
+        <h3 class="mt-16">五维度拆解</h3>
+        <div class="dims mt-8">
+          <div class="dim">
+            <h4><span class="badge info">政治</span> 制度/治理/党建角度</h4>
+            <textarea id="fPolitics" placeholder="党的领导、国家治理、制度优势…"></textarea>
+          </div>
+          <div class="dim">
+            <h4><span class="badge teal">经济</span> 产业/创新/高质量发展</h4>
+            <textarea id="fEconomy" placeholder="产业升级、数字经济、新质生产力…"></textarea>
+          </div>
+          <div class="dim">
+            <h4><span class="badge warn">社会</span> 民生/治理/公平</h4>
+            <textarea id="fSociety" placeholder="就业、教育、医疗、基层治理…"></textarea>
+          </div>
+          <div class="dim">
+            <h4><span class="badge bad">文化</span> 价值/传播/自信</h4>
+            <textarea id="fCulture" placeholder="文化自信、核心价值、国际传播…"></textarea>
+          </div>
+          <div class="dim">
+            <h4><span class="badge ok">生态</span> 绿色/双碳/可持续</h4>
+            <textarea id="fEco" placeholder="绿色发展、双碳、生态安全…"></textarea>
+          </div>
+        </div>
+
+        <div class="field mt-16"><label>出题角度预测（可多条，每行一条）</label>
+          <textarea id="fAngles" rows="4" placeholder="选择题：下列关于新质生产力的表述正确的是…&#10;申论：围绕科技创新与产业升级写对策"></textarea>
+        </div>
+        <div class="field"><label>可用表述 / 金句</label><textarea id="fPhrases" rows="3"></textarea></div>
+        <div class="field"><label>标签</label><input id="fTags" placeholder="如：新质生产力, 高质量发展" /></div>
+        <div class="row">
+          <button class="btn primary" id="saveBtn">保存</button>
+          <button class="btn ghost hidden" id="cancelBtn">取消编辑</button>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

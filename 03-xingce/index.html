@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>行测专项训练</title>
+  <link rel="stylesheet" href="../assets/shared.css" />
+  <style>
+    .module-chips { display:grid; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); gap:8px; }
+    .module-chips .chip { width:100%; text-align:center; }
+    .bar-row { display:grid; grid-template-columns: 64px 1fr 48px; gap:8px; align-items:center; margin-bottom:8px; font-size:12px; }
+    .bar { height:10px; background:var(--bg-deep); border-radius:999px; overflow:hidden; }
+    .bar > span { display:block; height:100%; background:linear-gradient(90deg,#2563eb,#60a5fa); }
+    .uncertain { border-color: var(--warn) !important; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark">行</div>
+        <div>
+          <h1>行测专项训练</h1>
+          <p class="sub">五大模块 · 断点续练 · 薄弱分析</p>
+        </div>
+      </div>
+      <a class="back" href="../index.html">← 指挥中心</a>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button data-tab="home" class="active">模块</button>
+      <button data-tab="practice">练习中</button>
+      <button data-tab="weak">薄弱分析</button>
+      <button data-tab="note">收藏笔记</button>
+    </div>
+
+    <section id="tab-home">
+      <div class="card">
+        <h2>选择专项</h2>
+        <p class="muted">每模块独立计时；可标记「不确定」；自动保存进度可断点续练。</p>
+        <div class="module-chips mt-12" id="moduleChips"></div>
+      </div>
+      <div class="card mt-12" id="resumeCard" class="hidden"></div>
+    </section>
+
+    <section id="tab-practice" class="hidden">
+      <div id="practiceArea"></div>
+    </section>
+
+    <section id="tab-weak" class="hidden">
+      <div class="card">
+        <h2>模块掌握度</h2>
+        <div id="weakChart" class="mt-12"></div>
+      </div>
+      <div class="card">
+        <h2>近期表现</h2>
+        <div id="recentList"></div>
+      </div>
+    </section>
+
+    <section id="tab-note" class="hidden">
+      <div class="card">
+        <div class="row spread">
+          <h2 style="margin:0">收藏 / 笔记</h2>
+          <span class="badge teal" id="noteCount">0</span>
+        </div>
+        <div class="list mt-12" id="noteList"></div>
+      </div>
+    </section>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

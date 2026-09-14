@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>闪卡挖空背诵</title>
+  <link rel="stylesheet" href="../assets/shared.css" />
+  <style>
+    .cloze-card {
+      min-height: 180px;
+      padding: 24px;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      background: linear-gradient(180deg,#fff,#faf8f4);
+      font-size: 18px;
+      line-height: 1.8;
+      font-weight: 600;
+    }
+    .blank {
+      display: inline-block;
+      min-width: 4.5em;
+      border-bottom: 2px solid var(--accent);
+      color: transparent;
+      padding: 0 4px;
+      cursor: pointer;
+      transition: .15s ease;
+    }
+    .blank.show {
+      color: var(--danger);
+      border-bottom-color: var(--danger);
+      background: var(--danger-soft);
+      border-radius: 4px 4px 0 0;
+    }
+    .mastery { display:flex; gap:6px; flex-wrap:wrap; }
+    .card-preview { white-space: pre-wrap; font-size: 13px; color: var(--ink-2); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark">卡</div>
+        <div>
+          <h1>闪卡挖空背诵</h1>
+          <p class="sub">自动挖空 · 遮挡自测 · 掌握度</p>
+        </div>
+      </div>
+      <a class="back" href="../index.html">← 指挥中心</a>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button data-tab="recite" class="active">背诵</button>
+      <button data-tab="manage">卡片</button>
+      <button data-tab="add">录入</button>
+    </div>
+
+    <section id="tab-recite">
+      <div class="card">
+        <div class="row spread mb-12">
+          <div class="row tight">
+            <select id="tagFilter"><option value="">全部标签</option></select>
+            <span class="muted" id="progressText">0 / 0</span>
+          </div>
+          <div class="row tight">
+            <button class="btn sm" id="revealAll">全部显示</button>
+            <button class="btn sm" id="hideAll">全部遮挡</button>
+          </div>
+        </div>
+        <div class="cloze-card" id="clozeBox">加载中…</div>
+        <div class="row mt-12">
+          <button class="btn" id="prevCard">上一张</button>
+          <button class="btn primary" id="nextCard">下一张</button>
+        </div>
+        <div class="divider"></div>
+        <div class="mastery" id="masteryBtns">
+          <span class="muted" style="align-self:center;margin-right:4px">掌握度：</span>
+          <button class="chip" data-m="0">生疏</button>
+          <button class="chip" data-m="1">在背</button>
+          <button class="chip" data-m="2">熟悉</button>
+          <button class="chip" data-m="3">掌握</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-manage" class="hidden">
+      <div class="card">
+        <div class="row spread">
+          <h2 style="margin:0">我的卡片</h2>
+          <span class="badge teal" id="cardCount">0</span>
+        </div>
+        <div class="field mt-12"><input id="search" placeholder="搜索标题/正文/标签" /></div>
+        <div class="list" id="cardList"></div>
+      </div>
+    </section>
+
+    <section id="tab-add" class="hidden">
+      <div class="card">
+        <h2 id="addTitle">录入知识点</h2>
+        <div class="field"><label>标题</label><input id="fTitle" placeholder="如：新发展理念" /></div>
+        <div class="field"><label>正文（挖空用【关键词】标记；不标记则自动挖空）</label>
+          <textarea id="fBody" rows="6" placeholder="创新、协调、绿色、开放、共享是新发展理念。&#10;&#10;或写：【创新】、协调、绿色、开放、共享是新发展理念。"></textarea>
+        </div>
+        <div class="field"><label>标签（逗号分隔）</label><input id="fTags" placeholder="政治, 中特" /></div>
+        <div class="field">
+          <label>自动挖空策略</label>
+          <select id="autoMode">
+            <option value="none">不自动挖空（仅用【】）</option>
+            <option value="long">自动挖较长词（≥4字）</option>
+            <option value="first">自动挖每句关键词（启发式）</option>
+          </select>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="saveCard">保存卡片</button>
+          <button class="btn" id="previewCard">预览挖空</button>
+          <button class="btn ghost hidden" id="cancelEdit">取消编辑</button>
+        </div>
+      </div>
+      <div class="card hidden" id="previewBox"></div>
+    </section>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>本地刷题工作台</title>
+  <link rel="stylesheet" href="../assets/shared.css" />
+  <style>
+    .stem { font-size: 16px; font-weight: 650; line-height: 1.6; }
+    .q-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .parse-preview { max-height: 220px; overflow: auto; font-size: 12px; }
+    .parse-preview table { width: 100%; border-collapse: collapse; }
+    .parse-preview th, .parse-preview td { border-bottom: 1px solid var(--line); padding: 6px; text-align: left; vertical-align: top; }
+    .timer { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark">题</div>
+        <div>
+          <h1>本地刷题工作台</h1>
+          <p class="sub">导入解析 · 章节/随机练习 · 错题归档</p>
+        </div>
+      </div>
+      <a class="back" href="../index.html">← 指挥中心</a>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button data-tab="practice" class="active">练习</button>
+      <button data-tab="import">导入</button>
+      <button data-tab="wrong">错题本</button>
+      <button data-tab="stats">统计</button>
+      <button data-tab="bank">题库</button>
+    </div>
+
+    <!-- 练习 -->
+    <section id="tab-practice">
+      <div class="card">
+        <div class="row spread">
+          <div class="row tight">
+            <select id="modeSelect" style="width:auto">
+              <option value="chapter">按章节顺序</option>
+              <option value="random">随机练习</option>
+              <option value="wrong">只练错题</option>
+            </select>
+            <select id="chapterSelect" style="width:auto">
+              <option value="">全部章节</option>
+            </select>
+            <select id="countSelect" style="width:auto">
+              <option value="5">5 题</option>
+              <option value="10" selected>10 题</option>
+              <option value="20">20 题</option>
+              <option value="9999">全部</option>
+            </select>
+          </div>
+          <div class="row tight">
+            <span class="timer" id="timer">00:00</span>
+            <button class="btn primary sm" id="startBtn">开始练习</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="quizArea" class="mt-12"></div>
+      <div id="quizResult" class="mt-12 hidden"></div>
+    </section>
+
+    <!-- 导入 -->
+    <section id="tab-import" class="hidden">
+      <div class="card">
+        <h2>粘贴题目</h2>
+        <p class="muted">支持常见格式：题号+题干，A/B/C/D 选项，答案行，可选「章节：xxx」。多题用空行分隔。</p>
+        <div class="field mt-12">
+          <label>题目文本</label>
+          <textarea id="importText" rows="12" placeholder="1. 我国的根本政治制度是（　）
+A. 人民代表大会制度
+B. 政治协商制度
+C. 民族区域自治制度
+D. 基层群众自治制度
+答案：A
+章节：政治
+
+2. ……"></textarea>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="parseBtn">解析预览</button>
+          <button class="btn" id="importBtn" disabled>确认导入</button>
+          <button class="btn ghost" id="sampleBtn">填入示例</button>
+        </div>
+      </div>
+      <div class="card hidden" id="previewCard">
+        <h2>解析结果 <span class="muted" id="previewCount"></span></h2>
+        <div class="parse-preview" id="previewBox"></div>
+      </div>
+    </section>
+
+    <!-- 错题 -->
+    <section id="tab-wrong" class="hidden">
+      <div class="card">
+        <div class="row spread">
+          <h2 style="margin:0">错题归档</h2>
+          <span class="badge bad" id="wrongCount">0 题</span>
+        </div>
+        <div class="list mt-12" id="wrongList"></div>
+      </div>
+    </section>
+
+    <!-- 统计 -->
+    <section id="tab-stats" class="hidden">
+      <div class="card">
+        <h2>练习统计</h2>
+        <div class="stat-grid">
+          <div class="stat"><div class="k">总题量</div><div class="v" id="sTotal">0</div></div>
+          <div class="stat"><div class="k">已练习</div><div class="v" id="sPracticed">0</div></div>
+          <div class="stat"><div class="k">正确率</div><div class="v" id="sAcc">—</div></div>
+          <div class="stat"><div class="k">错题数</div><div class="v" id="sWrong">0</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>章节正确率</h2>
+        <div class="list" id="chapterStats"></div>
+      </div>
+    </section>
+
+    <!-- 题库 -->
+    <section id="tab-bank" class="hidden">
+      <div class="card">
+        <div class="row spread">
+          <h2 style="margin:0">题库管理</h2>
+          <div class="row tight">
+            <button class="btn sm" id="exportBank">导出 JSON</button>
+            <button class="btn sm danger" id="clearBank">清空题库</button>
+          </div>
+        </div>
+        <div class="list mt-12" id="bankList"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

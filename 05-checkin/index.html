@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>学习打卡统计</title>
+  <link rel="stylesheet" href="../assets/shared.css" />
+  <style>
+    .mood-row { display:flex; gap:8px; flex-wrap:wrap; }
+    .mood-row .chip { min-width: 64px; }
+    .mood-row .chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .chart {
+      display:flex; align-items:flex-end; gap:6px; height:140px;
+      padding-top:8px;
+    }
+    .chart .col {
+      flex:1; display:flex; flex-direction:column; align-items:center; gap:4px; min-width:0;
+    }
+    .chart .bar {
+      width:100%; max-width:36px; border-radius:6px 6px 2px 2px;
+      background: linear-gradient(180deg, var(--accent-2), var(--accent));
+      min-height:2px;
+    }
+    .chart .lbl { font-size:10px; color:var(--muted); white-space:nowrap; }
+    .subject-row { display:grid; grid-template-columns:56px 1fr 48px; gap:8px; align-items:center; margin-bottom:8px; font-size:12px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark">卡</div>
+        <div>
+          <h1>学习打卡统计</h1>
+          <p class="sub">每日复盘 · 周月图表 · 心情反思</p>
+        </div>
+      </div>
+      <a class="back" href="../index.html">← 指挥中心</a>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button data-tab="today" class="active">今日打卡</button>
+      <button data-tab="week">本周</button>
+      <button data-tab="month">本月</button>
+      <button data-tab="history">历史</button>
+    </div>
+
+    <section id="tab-today">
+      <div class="card">
+        <div class="row spread mb-12">
+          <h2 style="margin:0" id="todayTitle">今日学习记录</h2>
+          <span class="badge teal" id="streakBadge">连续 0 天</span>
+        </div>
+        <div id="subjectInputs"></div>
+        <div class="field mt-12">
+          <label>完成度（%）</label>
+          <input type="range" id="completion" min="0" max="100" value="70" />
+          <div class="row spread"><span class="muted">0%</span><strong id="completionVal">70%</strong><span class="muted">100%</span></div>
+        </div>
+        <div class="field">
+          <label>心情</label>
+          <div class="mood-row" id="moodRow">
+            <button class="chip" data-mood="😊">😊 不错</button>
+            <button class="chip" data-mood="😐">😐 一般</button>
+            <button class="chip" data-mood="😫">😫 累</button>
+            <button class="chip" data-mood="🔥">🔥 高效</button>
+            <button class="chip" data-mood="😤">😤 吃力</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>今日反思 / 明日重点</label>
+          <textarea id="reflection" rows="4" placeholder="今天哪里卡住了？明天先做什么？"></textarea>
+        </div>
+        <div class="row">
+          <button class="btn primary" id="saveToday">保存打卡</button>
+          <span class="muted" id="saveHint"></span>
+        </div>
+      </div>
+      <div class="card">
+        <h2>本周概览</h2>
+        <div class="stat-grid">
+          <div class="stat"><div class="k">本周总时长</div><div class="v sm" id="weekMin">0 分</div></div>
+          <div class="stat"><div class="k">平均完成度</div><div class="v sm" id="weekComp">—</div></div>
+          <div class="stat"><div class="k">打卡天数</div><div class="v sm" id="weekDays">0</div></div>
+          <div class="stat"><div class="k">今日时长</div><div class="v sm" id="todayMin">0 分</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-week" class="hidden">
+      <div class="card">
+        <h2>近 7 天学习时长</h2>
+        <div class="chart" id="weekChart"></div>
+      </div>
+      <div class="card">
+        <h2>各科占比（本周）</h2>
+        <div id="weekSubjects"></div>
+      </div>
+    </section>
+
+    <section id="tab-month" class="hidden">
+      <div class="card">
+        <h2>本月每日时长</h2>
+        <div class="chart" id="monthChart" style="height:160px"></div>
+      </div>
+      <div class="card">
+        <h2>本月汇总</h2>
+        <div class="stat-grid">
+          <div class="stat"><div class="k">总时长</div><div class="v sm" id="mTotal">0 分</div></div>
+          <div class="stat"><div class="k">日均</div><div class="v sm" id="mAvg">0 分</div></div>
+          <div class="stat"><div class="k">最高单日</div><div class="v sm" id="mMax">0 分</div></div>
+          <div class="stat"><div class="k">打卡天</div><div class="v sm" id="mDays">0</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-history" class="hidden">
+      <div class="card">
+        <div class="row spread">
+          <h2 style="margin:0">打卡历史</h2>
+          <button class="btn sm" id="exportBtn">导出 JSON</button>
+        </div>
+        <div class="list mt-12" id="historyList"></div>
+      </div>
+    </section>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
