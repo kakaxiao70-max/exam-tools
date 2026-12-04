@@ -1,0 +1,117 @@
+{
+  "evaluated_seasons": [
+    "2223",
+    "2324",
+    "2425",
+    "2526"
+  ],
+  "xi": 0.0045,
+  "kelly_fraction": 0.25,
+  "max_odds_cap": 6.5,
+  "anomaly_scan": {
+    "total_matches": 1520,
+    "cross_tier_jumps": 15,
+    "high_total_under_flags": 0,
+    "reverse_steam_flags": 0
+  },
+  "by_ev_threshold": {
+    "EV>1%": {
+      "n_bets": 3333,
+      "win_rate": 0.4342,
+      "flat_profit_units": -104.655,
+      "flat_roi": -0.0314,
+      "sharpe_per_bet": -0.0268,
+      "sharpe_annualized": -0.424,
+      "flat_max_drawdown_units": 169.43,
+      "kelly_final_bankroll": 1.74,
+      "kelly_return_pct": -0.9826,
+      "kelly_max_drawdown_pct": 0.9928,
+      "avg_ev": 0.1534,
+      "avg_clv_fair": -0.0332,
+      "avg_clv_raw": -0.005,
+      "beat_closing_rate": 0.4362
+    },
+    "EV>3%": {
+      "n_bets": 2974,
+      "win_rate": 0.4275,
+      "flat_profit_units": -96.635,
+      "flat_roi": -0.0325,
+      "sharpe_per_bet": -0.0274,
+      "sharpe_annualized": -0.433,
+      "flat_max_drawdown_units": 138.525,
+      "kelly_final_bankroll": 1.89,
+      "kelly_return_pct": -0.9811,
+      "kelly_max_drawdown_pct": 0.992,
+      "avg_ev": 0.1695,
+      "avg_clv_fair": -0.0332,
+      "avg_clv_raw": -0.005,
+      "beat_closing_rate": 0.4324
+    },
+    "EV>5%": {
+      "n_bets": 2603,
+      "win_rate": 0.4252,
+      "flat_profit_units": -57.805,
+      "flat_roi": -0.0222,
+      "sharpe_per_bet": -0.0184,
+      "sharpe_annualized": -0.291,
+      "flat_max_drawdown_units": 105.92,
+      "kelly_final_bankroll": 2.4,
+      "kelly_return_pct": -0.976,
+      "kelly_max_drawdown_pct": 0.99,
+      "avg_ev": 0.1879,
+      "avg_clv_fair": -0.0332,
+      "avg_clv_raw": -0.0048,
+      "beat_closing_rate": 0.4337
+    }
+  },
+  "by_market_at_ev_3pct": {
+    "1x2": {
+      "n_bets": 1041,
+      "win_rate": 0.3429,
+      "flat_profit_units": -37.32,
+      "flat_roi": -0.0359,
+      "sharpe_per_bet": -0.0235,
+      "sharpe_annualized": -0.372,
+      "flat_max_drawdown_units": 76.55,
+      "kelly_final_bankroll": 38.3,
+      "kelly_return_pct": -0.617,
+      "kelly_max_drawdown_pct": 0.8331,
+      "avg_ev": 0.2081,
+      "avg_clv_fair": -0.0375,
+      "avg_clv_raw": -0.007,
+      "beat_closing_rate": 0.4419
+    },
+    "ah": {
+      "n_bets": 1006,
+      "win_rate": 0.4492,
+      "flat_profit_units": -42.825,
+      "flat_roi": -0.0426,
+      "sharpe_per_bet": -0.0477,
+      "sharpe_annualized": -0.755,
+      "flat_max_drawdown_units": 53.94,
+      "kelly_final_bankroll": 20.88,
+      "kelly_return_pct": -0.7912,
+      "kelly_max_drawdown_pct": 0.8397,
+      "avg_ev": 0.1529,
+      "avg_clv_fair": -0.0257,
+      "avg_clv_raw": -0.0031,
+      "beat_closing_rate": 0.4185
+    },
+    "ou25": {
+      "n_bets": 927,
+      "win_rate": 0.5005,
+      "flat_profit_units": -16.49,
+      "flat_roi": -0.0178,
+      "sharpe_per_bet": -0.0174,
+      "sharpe_annualized": -0.276,
+      "flat_max_drawdown_units": 40.58,
+      "kelly_final_bankroll": 23.57,
+      "kelly_return_pct": -0.7643,
+      "kelly_max_drawdown_pct": 0.8537,
+      "avg_ev": 0.1442,
+      "avg_clv_fair": -0.0364,
+      "avg_clv_raw": -0.0039,
+      "beat_closing_rate": 0.4369
+    }
+  }
+}

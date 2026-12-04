@@ -1,0 +1,1662 @@
+"""足球公平赔率定价与回测系统 — 全球全赛事实时看盘工作台。
+
+覆盖赛事：
+- 全球俱乐部实时通库：欧冠、欧罗巴、欧协联、亚冠精英、亚冠乙、解放者杯、五大联赛、英冠、德乙、荷甲、葡超、日职联、韩K联、巴甲、美职联、澳超、沙职等（赛后分钟级同步 + 今日待赛大厅自动拉取）
+- 国际国家队大赛库：世界杯、世预赛、欧国联、欧洲杯、欧预赛、美洲杯、亚洲杯、亚预赛（支持中立场地模式）
+- Pinnacle 历史精算长库：英超、西甲、德甲、意甲、法甲、日职联、巴甲、荷甲、葡超、英冠、德乙、美职联
+"""
+
+from __future__ import annotations
+
+import importlib
+import io
+from pathlib import Path
+import sys
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+ENGINE_ROOT = Path(__file__).resolve().parent
+if str(ENGINE_ROOT) not in sys.path:
+    sys.path.insert(0, str(ENGINE_ROOT))
+
+from src.backtest.bet_ledger import BetLedgerStore  # noqa: E402
+from src.data.odds_autofill import (  # noqa: E402
+    ParsedOddsBundle,
+    TheOddsAPIClient,
+    autofill_from_upcoming_fixture,
+    load_saved_odds_api_key,
+    parse_pasted_odds_text,
+    save_odds_api_key,
+)
+from src.data.sporttery_realtime import MAINSTREAM_TOURNAMENT_CATEGORIES, UpcomingFixture  # noqa: E402
+from src.data.squad_valuation import get_national_squad_value_meur  # noqa: E402
+from src.data.understat_xg import UnderstatXGClient  # noqa: E402
+from src.engine_service import FairOddsPricingService, SUPPORTED_LEAGUES  # noqa: E402
+from src.intel.llm_parser import ExternalIntelParser  # noqa: E402
+from src.models.lineup_adjuster import (  # noqa: E402
+    MatchLineupAdjustmentInput,
+    ROTATION_LABELS,
+    TeamLineupImpact,
+    infer_lineup_from_intel_text,
+)
+import src.pricing.inplay_scenario as _inplay_mod  # noqa: E402
+import src.ui_cockpit as _ui_cockpit_mod  # noqa: E402
+
+if not hasattr(_ui_cockpit_mod, "render_leisu_broadcast_theater"):
+    importlib.reload(_ui_cockpit_mod)
+
+from src.pricing.inplay_scenario import price_inplay_state, simulate_and_cluster_scripts  # noqa: E402
+from src.ui_cockpit import (  # noqa: E402
+    render_leisu_broadcast_theater,
+    render_live_tactical_cockpit,
+    render_lobby_pulse_header,
+    render_team_radar_chart,
+)
+
+st.set_page_config(
+    page_title="全球足球公平赔率精算定价系统",
+    page_icon=":material/query_stats:",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+
+@st.cache_resource
+def get_pricing_service(_ver: int = 10) -> FairOddsPricingService:
+    """热重载底层子模块并初始化精算服务，使正在运行的 Streamlit 进程无需重启黑窗口即可热更新全部新功能。"""
+    for mod_name in (
+        "src.data.sporttery_realtime",
+        "src.data.leisu_guide",
+        "src.data.odds_autofill",
+        "src.data.understat_xg",
+        "src.models.lineup_adjuster",
+        "src.backtest.bet_ledger",
+        "src.pricing.htft",
+        "src.pricing.inplay_scenario",
+        "src.engine_service",
+    ):
+        if mod_name in sys.modules:
+            importlib.reload(sys.modules[mod_name])
+    from src.engine_service import FairOddsPricingService as FreshService
+
+    return FreshService(ENGINE_ROOT / "data")
+
+
+@st.cache_data(ttl=180)
+def cached_today_upcoming(_ver: int = 10) -> list[UpcomingFixture]:
+    """缓存 3 分钟的今日全球实时待赛列表（中国体彩 + 雷速推荐页 + 近36h归档 + 半全场HAFU）。"""
+    return get_pricing_service().fetch_today_upcoming(include_leisu=True)
+
+
+def render_score_heatmap(matrix: np.ndarray, home_team: str, away_team: str) -> go.Figure:
+    sub = matrix[:7, :7] * 100.0
+    text_mat = [[f"{val:.1f}%" for val in row] for row in sub]
+    fig = go.Figure(
+        data=go.Heatmap(
+            z=sub,
+            x=[f"客 {j}球" for j in range(7)],
+            y=[f"主 {i}球" for i in range(7)],
+            text=text_mat,
+            texttemplate="%{text}",
+            colorscale=[
+                [0.0, "#0b1324"],
+                [0.22, "#0f2f3f"],
+                [0.55, "#0d9488"],
+                [0.82, "#10b981"],
+                [1.0, "#6ee7b7"],
+            ],
+            hoverongaps=False,
+            colorbar={"title": {"text": "概率 (%)", "font": {"color": "#cbd5e1"}}, "tickfont": {"color": "#94a3b8"}},
+        )
+    )
+    fig.update_layout(
+        title={"text": f"{home_team} vs {away_team} — 精确比分概率矩阵 (0–6 球核心视图)", "font": {"size": 14, "color": "#e2e8f0"}},
+        xaxis={"title": f"客队进球 ({away_team})", "tickfont": {"color": "#cbd5e1"}, "title_font": {"color": "#94a3b8"}},
+        yaxis={"title": f"主队进球 ({home_team})", "autorange": "reversed", "tickfont": {"color": "#cbd5e1"}, "title_font": {"color": "#94a3b8"}},
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        height=405,
+        margin={"l": 40, "r": 20, "t": 46, "b": 40},
+    )
+    return fig
+
+
+service = get_pricing_service()
+
+
+def apply_odds_bundle_to_session(b: ParsedOddsBundle) -> None:
+    """在控件渲染前把解析好或 API 拉取到的标准盘口一键写入 Session State。"""
+    st.session_state["w_odds_fmt"] = "十进制含本 (如 1.87)"
+    if b.open_1x2:
+        st.session_state["w_en_1x2"] = True
+        st.session_state["w_oh_open"] = float(b.open_1x2[0])
+        st.session_state["w_od_open"] = float(b.open_1x2[1])
+        st.session_state["w_oa_open"] = float(b.open_1x2[2])
+    if b.live_1x2:
+        st.session_state["w_en_1x2"] = True
+        st.session_state["w_oh_live"] = float(b.live_1x2[0])
+        st.session_state["w_od_live"] = float(b.live_1x2[1])
+        st.session_state["w_oa_live"] = float(b.live_1x2[2])
+    if b.open_ah_line is not None:
+        st.session_state["w_en_ah"] = True
+        st.session_state["w_open_ah_ln"] = float(b.open_ah_line)
+    if b.live_ah_line is not None:
+        st.session_state["w_en_ah"] = True
+        st.session_state["w_live_ah_ln"] = float(b.live_ah_line)
+    if b.live_ah_odds:
+        st.session_state["w_en_ah"] = True
+        st.session_state["w_ah_h_odds"] = float(b.live_ah_odds[0])
+        st.session_state["w_ah_a_odds"] = float(b.live_ah_odds[1])
+    if b.live_ou_line is not None:
+        st.session_state["w_en_ou"] = True
+        st.session_state["w_live_ou_ln"] = float(b.live_ou_line)
+    if b.live_ou_odds:
+        st.session_state["w_en_ou"] = True
+        st.session_state["w_ou_o_odds"] = float(b.live_ou_odds[0])
+        st.session_state["w_ou_u_odds"] = float(b.live_ou_odds[1])
+    if b.notes:
+        st.session_state["autofill_status_msg"] = f"当前盘口来源【{b.source_label}】：{' ｜ '.join(b.notes)}"
+
+
+# 初始化默认盘口控件状态
+_DEFAULT_WIDGET_STATE: dict[str, object] = {
+    "selected_league": "GLOBAL_CLUB",
+    "w_odds_fmt": "十进制含本 (如 1.87)",
+    "w_en_1x2": True,
+    "w_oh_open": 1.85,
+    "w_od_open": 3.75,
+    "w_oa_open": 4.30,
+    "w_oh_live": 1.88,
+    "w_od_live": 3.70,
+    "w_oa_live": 4.20,
+    "w_en_ah": True,
+    "w_open_ah_ln": -0.5,
+    "w_live_ah_ln": -0.5,
+    "w_ah_h_odds": 1.92,
+    "w_ah_a_odds": 1.98,
+    "w_en_ou": True,
+    "w_live_ou_ln": 2.75,
+    "w_ou_o_odds": 1.93,
+    "w_ou_u_odds": 1.97,
+}
+for _k, _v in _DEFAULT_WIDGET_STATE.items():
+    if _k not in st.session_state:
+        st.session_state[_k] = _v
+
+st.title("全球足球公平赔率精算定价与实时看盘工作台")
+st.caption(
+    "全赛事覆盖：欧冠 · 欧罗巴 · 欧协联 · 世界杯/世预赛 · 欧国联 · 亚冠 · 五大联赛 · 日职联 · 韩K联 · 巴甲 · 澳超 · 美职 "
+    "| 100% 纯本地确定性精算核心 + 赛后分钟级实时同步"
+)
+
+with st.sidebar:
+    st.header("全局数据源与风控设置")
+    league_code = st.selectbox(
+        "选择赛事引擎库",
+        options=list(SUPPORTED_LEAGUES.keys()),
+        format_func=lambda k: SUPPORTED_LEAGUES[k],
+        key="selected_league",
+    )
+
+    if st.button(":material/sync: 实时同步刚完场比分与今日赛程", type="primary", width="stretch"):
+        with st.spinner("正在直连实时网关同步刚完场的全球赛果与今日待赛盘口..."):
+            rt_stats = service.sync_realtime_global(days_back=14)
+            cached_today_upcoming.clear()
+            if not league_code.startswith("GLOBAL_"):
+                service.sync_league_data(league=league_code, force_refresh=True)
+            st.success(
+                f"实时同步完成！新增/刷新完场 {rt_stats['fetched_fresh']} 场 "
+                f"（全球俱乐部池 {rt_stats['global_club_matches']} 场 | 跨库射门xG注入 +{rt_stats.get('cross_pool_xg_matched', 0)} 场 | "
+                f"账本自动批改 {rt_stats.get('ledger_settled', 0)} 单）。"
+            )
+
+    devig_choice = st.segmented_control(
+        "市场赔率去水算法",
+        options=["shin", "power"],
+        format_func=lambda m: "Shin 辛氏去水" if m == "shin" else "Power 幂次去水",
+        default="shin",
+    )
+    devig_method = devig_choice or "shin"
+
+    bankroll = st.number_input("参考总资金池", min_value=100.0, max_value=10000000.0, value=10000.0, step=1000.0)
+    kelly_frac = st.slider("分数凯利系数 (Fractional Kelly)", min_value=0.10, max_value=0.50, value=0.25, step=0.05)
+
+    bundle = service.ensure_league_ready(league_code)
+    pooled_line = f"\n\n联合校准池样本：**{bundle['pooled_ml_samples']}** 场" if bundle.get("pooled_ml_samples") else ""
+    st.info(
+        f"完场底库：**{bundle['matches_count']}** 场{pooled_line}\n\n"
+        f"最新赛果日期：`{bundle['latest_match_date']}`\n\n"
+        f"有效建模球队：**{len(bundle['teams'])}** 支",
+        title="当前引擎状态",
+    )
+
+    with st.expander("配置平博 Pinnacle 自动接口 (The Odds API)", expanded=False):
+        st.caption("官网 [the-odds-api.com](https://the-odds-api.com/) 免费注册秒领 Key（每月 500 次免费请求），支持一键拉取平博实时欧赔+亚盘+大小球。")
+        saved_key = load_saved_odds_api_key(ENGINE_ROOT / "data")
+        odds_api_key = st.text_input(
+            "The Odds API Key",
+            value=saved_key,
+            type="password",
+            placeholder="粘贴你的免费 API Key...",
+        ).strip()
+        if st.button("保存 API Key 到本地", width="stretch"):
+            save_odds_api_key(ENGINE_ROOT / "data", odds_api_key)
+            st.success("API Key 已加密保存在本地数据目录，下次启动自动生效！")
+
+    with st.expander("按需同步五大联赛 Understat 单场真实 xG 外部源", expanded=False):
+        st.caption("本地已默认开启五大联赛跨库射门质量 NPxG 注入；网络畅通时可额外拉取 Understat 赛季单场 xG 缓存。")
+        us_lg = st.selectbox("选择五大联赛", options=["E0", "SP1", "D1", "I1", "F1"], key="us_sync_lg")
+        us_ss = st.selectbox("选择赛季代码", options=["2425", "2526"], index=1, key="us_sync_ss")
+        if st.button("尝试拉取 Understat 单场 xG 缓存", width="stretch"):
+            us_client = UnderstatXGClient(ENGINE_ROOT / "data" / "raw_xg")
+            n_us = us_client.sync_season_to_csv(us_lg, us_ss, force_refresh=True)
+            if n_us > 0:
+                st.success(f"成功缓存 {us_lg} ({us_ss}) 共 {n_us} 场 Understat 单场真实 xG！")
+            else:
+                st.info("当前网络未能直连 Understat，系统已无缝使用本地完场射门质量 NPxG 引擎。")
+
+    with st.expander("查看已覆盖全球主流赛事目录"):
+        for cat, items in MAINSTREAM_TOURNAMENT_CATEGORIES.items():
+            st.markdown(f"**{cat}**：{'、'.join(items)}")
+
+tab_live, tab_single, tab_inplay, tab_ledger, tab_batch, tab_rank, tab_audit = st.tabs(
+    [
+        ":material/bolt: 今日全球实时待赛大厅",
+        ":material/calculate: 单场精算定价与亚盘看盘",
+        ":material/sports_soccer: 数据剧本聚类与滚球推演",
+        ":material/account_balance_wallet: 实盘账本与CLV审计",
+        ":material/table_view: 批量盘口导入扫描",
+        ":material/leaderboard: 全球/分赛事球队实力榜",
+        ":material/verified: Walk-Forward 回测审计",
+    ]
+)
+
+# ==================== Tab 1: 今日全球实时待赛大厅 ====================
+with tab_live:
+    st.subheader("今日全球主流赛事实时待赛与自动精算扫描（体彩 + 雷速推荐双源合并）")
+    st.caption(
+        "双源实时直连：自动合并『中国体彩实时盘口』与『雷速体育推荐页 (leisu.com/guide) 焦点赛事』，覆盖体彩未开售的亚冠、欧战、澳超、韩K及周末五大联赛焦点场，并自动做小样本与极端分歧防坑保护。"
+    )
+
+    upcoming_list = cached_today_upcoming()
+    if not upcoming_list:
+        st.info("当前时段暂无待赛场次（或处于休赛日间隙），可前往右侧『单场精算定价与亚盘看盘』自由选择任意球队对阵分析。")
+    else:
+        # 确保全球俱乐部池与国际池就绪
+        service.ensure_league_ready("GLOBAL_CLUB")
+        if any(f.pool_code == "GLOBAL_INTL" for f in upcoming_list):
+            service.ensure_league_ready("GLOBAL_INTL")
+
+        n_total = len(upcoming_list)
+        n_both = sum(1 for f in upcoming_list if f.source_tag == "体彩+雷速")
+        n_sp_only = sum(1 for f in upcoming_list if f.source_tag == "体彩")
+        n_leisu_extra = sum(1 for f in upcoming_list if f.source_tag == "雷速推荐")
+
+        odds_client_live = TheOddsAPIClient(ENGINE_ROOT / "data", api_key=odds_api_key)
+
+        now_ts = pd.Timestamp.now().to_pydatetime().replace(tzinfo=None)
+        now_cutoff = now_ts - pd.Timedelta(minutes=130)
+
+        flt_c1, flt_c2, flt_c3, flt_c4 = st.columns([1.15, 0.95, 0.85, 0.90], vertical_alignment="bottom")
+        with flt_c1:
+            src_mode = st.segmented_control(
+                f"数据源范围（近1天半归档共 {n_total} 场：体彩 {n_both + n_sp_only} + 雷速多出 {n_leisu_extra}）",
+                options=["全部合并", "仅体彩有赔率场次", "雷速多出焦点场"],
+                default="全部合并",
+            ) or "全部合并"
+        with flt_c2:
+            all_comps = sorted({f.competition for f in upcoming_list})
+            sel_comps = st.multiselect("按赛事筛选（选定后再刷平博极省额度！）", options=all_comps, default=[])
+        with flt_c3:
+            time_win_mode = st.segmented_control(
+                "场次保留范围",
+                options=["保留近1天半(含完场)", "仅未开球"],
+                default="保留近1天半(含完场)",
+            ) or "保留近1天半(含完场)"
+        with flt_c4:
+            # 智能省流目标：若勾选了特定联赛则只刷勾选联赛；未勾选则只刷未来 18 小时内即将开球的联赛（绝不浪费额度刷已完场或3天后的球！）
+            if sel_comps:
+                smart_sync_comps = set(sel_comps)
+            else:
+                near_horizon = now_ts + pd.Timedelta(hours=18)
+                smart_sync_comps = {f.competition for f in upcoming_list if now_ts - pd.Timedelta(minutes=15) <= f.kickoff_time <= near_horizon}
+                if not smart_sync_comps:
+                    smart_sync_comps = {f.competition for f in upcoming_list if f.kickoff_time >= now_cutoff}
+            if st.button(":material/cloud_sync: 按需刷新『平博』盘口(省流)", type="primary", width="stretch"):
+                if not odds_api_key:
+                    st.warning("请先在左侧栏配置免费 The Odds API Key")
+                else:
+                    with st.spinner(f"正在定向拉取 {sorted(smart_sync_comps)} 平博实时欧赔+亚盘+大小球..."):
+                        sync_res = odds_client_live.sync_competitions_batch(smart_sync_comps, force_refresh=True)
+                        with BetLedgerStore(service.db_path) as _ldg:
+                            _clv_upd = _ldg.refresh_closing_odds_from_live_cache(ENGINE_ROOT / "data")
+                    st.success(
+                        f"已定向同步 {len(sync_res['synced_sport_keys'])} 个联赛（覆盖 {sync_res['total_events']} 场 | 同步刷新账本收盘 CLV {_clv_upd} 单）| 剩余免费额度：{sync_res['remaining']}/500"
+                    )
+
+        auto_lineup_lobby = st.toggle(
+            "自动读取雷速赛前情报执行『核心伤停/杯赛轮换定量 λ 折算』",
+            value=False,
+            key="tab1_auto_lineup_toggle",
+        )
+
+        hide_fin_flag = time_win_mode == "仅未开球"
+        filtered_fixtures = []
+        for f in upcoming_list:
+            if hide_fin_flag and f.kickoff_time < now_cutoff:
+                continue
+            if src_mode == "仅体彩有赔率场次" and f.source_tag == "雷速推荐":
+                continue
+            if src_mode == "雷速多出焦点场" and f.source_tag != "雷速推荐":
+                continue
+            if sel_comps and f.competition not in sel_comps:
+                continue
+            filtered_fixtures.append(f)
+        if not filtered_fixtures and hide_fin_flag and not sel_comps:
+            filtered_fixtures = list(upcoming_list)
+
+        lobby_rows = []
+        fixture_lookup: dict[str, UpcomingFixture] = {}
+        pin_matched_cnt = 0
+        pos_ev_marquee: list[str] = []
+        ledger_batch_candidates: list[dict[str, object]] = []
+        for fx in filtered_fixtures:
+            label_key = f"[{fx.source_tag}] {fx.match_num_str} | [{fx.competition}] {fx.home_team} vs {fx.away_team} ({fx.kickoff_time.strftime('%m-%d %H:%M')})"
+            fixture_lookup[label_key] = fx
+            pin_b = odds_client_live.lookup_cached_only(fx.home_team, fx.away_team)
+            if pin_b and pin_b.has_any:
+                pin_matched_cnt += 1
+            eff_1x2 = (pin_b.live_1x2 if (pin_b and pin_b.live_1x2) else fx.had_odds)
+            eff_ah_ln = pin_b.live_ah_line if pin_b else None
+            eff_ah_odds = pin_b.live_ah_odds if pin_b else None
+            eff_ou_ln = pin_b.live_ou_line if pin_b else None
+            eff_ou_odds = pin_b.live_ou_odds if pin_b else None
+            fx_lineup = (
+                infer_lineup_from_intel_text(fx.leisu_intel, fx.home_team, fx.away_team)
+                if (auto_lineup_lobby and fx.leisu_intel)
+                else None
+            )
+
+            out = service.price_match(
+                league=fx.pool_code,
+                home_team=fx.home_team,
+                away_team=fx.away_team,
+                neutral_venue=fx.is_neutral_default,
+                home_rank_tag=fx.home_rank,
+                away_rank_tag=fx.away_rank,
+                hhad_line=fx.hhad_line if not pin_b else None,
+                hhad_odds=fx.hhad_odds if not pin_b else None,
+                kickoff_time=fx.kickoff_time,
+                open_1x2=eff_1x2,
+                live_1x2=eff_1x2,
+                open_ah_line=eff_ah_ln,
+                live_ah_line=eff_ah_ln,
+                live_ah_odds=eff_ah_odds,
+                live_ou_line=eff_ou_ln,
+                live_ou_odds=eff_ou_odds,
+                devig_method=devig_method,  # type: ignore[arg-type]
+                kelly_fraction=kelly_frac,
+                bankroll=bankroll,
+                lineup_impact=fx_lineup,
+            )
+            bo = out.best_opportunity or {}
+            ev_val = float(bo.get("预期收益率 EV", -1.0)) if bo else -1.0
+            stake_val = float(bo.get("建议注额", 0.0)) if (bo and ev_val > 0) else 0.0
+            top2 = " / ".join(f"{s['score']}({float(s['prob'])*100:.1f}%)" for s in out.top5_scores[:2])
+
+            if pin_b and pin_b.live_1x2:
+                ah_part = f" | 亚({pin_b.live_ah_line:+.2f})" if pin_b.live_ah_line is not None else ""
+                mkt_str = f"[平博] {pin_b.live_1x2[0]:.2f}/{pin_b.live_1x2[1]:.2f}/{pin_b.live_1x2[2]:.2f}{ah_part}"
+            elif fx.had_odds:
+                mkt_str = f"[体彩] {fx.had_odds[0]:.2f} / {fx.had_odds[1]:.2f} / {fx.had_odds[2]:.2f}"
+            elif fx.hhad_odds and fx.hhad_line is not None:
+                mkt_str = f"[体彩让{fx.hhad_line:+g}] {fx.hhad_odds[0]:.2f}/{fx.hhad_odds[1]:.2f}/{fx.hhad_odds[2]:.2f}"
+            else:
+                mkt_str = "待开盘 / 仅参考公平赔率"
+
+            has_mkt = bool(eff_1x2 or fx.hhad_odds or eff_ah_odds)
+            if not has_mkt:
+                rec_dir = "参考公平欧赔/亚盘"
+            elif out.low_sample_warning:
+                rec_dir = "样本少·观望"
+            elif ev_val > 0.45:
+                rec_dir = "分歧过大·核查轮换"
+            elif ev_val > 0 and stake_val > 0:
+                rec_dir = f"{bo.get('玩法', '')[:2]}·{bo.get('方向', '-')}"
+                pos_ev_marquee.append(f"[{fx.competition}] {fx.home_team} vs {fx.away_team} → {rec_dir} (EV {ev_val*100:+.1f}%)")
+                if fx.kickoff_time >= now_ts - pd.Timedelta(minutes=5):
+                    ledger_batch_candidates.append(
+                        {
+                            "kickoff_time": fx.kickoff_time,
+                            "league_pool": fx.pool_code,
+                            "competition": fx.competition,
+                            "home_team": fx.home_team,
+                            "away_team": fx.away_team,
+                            "opp": bo,
+                            "notes": "大厅正EV精选批量入账",
+                        }
+                    )
+            else:
+                rec_dir = "观望(无正EV)"
+
+            rank_suffix = ""
+            if fx.home_rank or fx.away_rank:
+                rank_suffix = f" ({fx.home_rank or '-'} vs {fx.away_rank or '-'})"
+
+            lobby_rows.append(
+                {
+                    "来源": fx.source_tag,
+                    "场次编号": fx.match_num_str,
+                    "赛事": fx.competition,
+                    "开球时间": fx.kickoff_time.strftime("%m-%d %H:%M"),
+                    "主队 vs 客队": f"{fx.home_team} vs {fx.away_team}{rank_suffix}",
+                    "期望进球 (λ)": f"{out.lambda_home:.2f} : {out.lambda_away:.2f}",
+                    "模型无水公平欧赔": f"{out.fair_odds_1x2[0]:.2f} / {out.fair_odds_1x2[1]:.2f} / {out.fair_odds_1x2[2]:.2f}",
+                    "当前实时盘口 (优先平博)": mkt_str,
+                    "最优信号": rec_dir,
+                    "最高 EV": f"{ev_val*100:+.2f}%" if (bo and has_mkt) else "-",
+                    "建议注额": stake_val,
+                    "Top-2 波胆": top2,
+                }
+            )
+
+        render_lobby_pulse_header(
+            total_db_matches=int(bundle["matches_count"]),
+            total_upcoming=len(filtered_fixtures),
+            pinnacle_matched=pin_matched_cnt,
+            positive_ev_items=pos_ev_marquee,
+            key="tab1_lobby_pulse",
+        )
+
+        with st.container(border=True):
+            st.dataframe(pd.DataFrame(lobby_rows), width="stretch", hide_index=True, alt="今日全球实时待赛精算总览表")
+
+        # 一键选中任意今日比赛透视完整 10x10 矩阵、亚盘梯队与雷速赛前情报
+        st.markdown("**快速深度拆解单场（10x10 精确比分矩阵 + 全档位公平亚盘水位表 + 雷速赛前优劣势情报）：**")
+        if fixture_lookup:
+            def _send_fixture_to_tab2_callback(label_key_arg: str, api_key_arg: str) -> None:
+                """在所有控件实例化之前执行的 on_click 回调，避免修改已渲染控件 key 报错。"""
+                fx_target = fixture_lookup.get(label_key_arg)
+                if fx_target is None:
+                    return
+                st.session_state["selected_league"] = fx_target.pool_code
+                st.session_state["single_sub_comp"] = "全部球队 (支持跨联赛欧冠/亚冠自由对阵)"
+                st.session_state["single_home_team"] = fx_target.home_team
+                st.session_state["single_away_team"] = fx_target.away_team
+                st.session_state["ip_home_sel"] = fx_target.home_team
+                st.session_state["ip_away_sel"] = fx_target.away_team
+                st.session_state["_last_autofill_pair"] = f"{fx_target.pool_code}::{fx_target.home_team}::{fx_target.away_team}"
+                pin_sel_cb = TheOddsAPIClient(ENGINE_ROOT / "data", api_key=api_key_arg).lookup_cached_only(
+                    fx_target.home_team, fx_target.away_team
+                )
+                b_pre = pin_sel_cb if (pin_sel_cb and pin_sel_cb.has_any) else autofill_from_upcoming_fixture(fx_target)
+                if b_pre.has_any:
+                    apply_odds_bundle_to_session(b_pre)
+                st.session_state["_sent_tab2_notice"] = (
+                    f"已将『{fx_target.home_team} vs {fx_target.away_team}』及【{b_pre.source_label or '默认盘口'}】全盘口装入『Tab 2 单场看盘器』，请直接点击上方第二个页签查看！"
+                )
+
+            sel_c1, sel_c2, sel_c3 = st.columns([2.0, 0.95, 1.05], vertical_alignment="bottom")
+            with sel_c1:
+                picked_label = st.selectbox(
+                    "选择一场比赛查看完整精算拆解与亚盘公平水位",
+                    options=list(fixture_lookup.keys()),
+                    key="tab1_picked_fixture",
+                )
+            with sel_c2:
+                st.button(
+                    ":material/open_in_new: 送入『Tab 2 单场看盘器』自动填盘",
+                    width="stretch",
+                    on_click=_send_fixture_to_tab2_callback,
+                    args=(picked_label, odds_api_key),
+                )
+            with sel_c3:
+                if st.button(
+                    f":material/bookmark_add: 一键记入未开球正EV精选 ({len(ledger_batch_candidates)}单)",
+                    width="stretch",
+                    disabled=(len(ledger_batch_candidates) == 0),
+                ):
+                    with BetLedgerStore(service.db_path) as ldg_store:
+                        for cand in ledger_batch_candidates:
+                            op = cand["opp"]  # type: ignore[assignment]
+                            ldg_store.record_bet(
+                                kickoff_time=cand["kickoff_time"],  # type: ignore[arg-type]
+                                league_pool=str(cand["league_pool"]),
+                                competition=str(cand["competition"]),
+                                home_team=str(cand["home_team"]),
+                                away_team=str(cand["away_team"]),
+                                market=str(op["市场"]),  # type: ignore[index]
+                                selection_code=str(op["选项代码"]),  # type: ignore[index]
+                                selection_label=str(op["方向"]),  # type: ignore[index]
+                                line=op["盘口线"],  # type: ignore[index]
+                                model_prob=float(op["模型概率"]),  # type: ignore[index]
+                                fair_odds=float(op["模型公平赔率"]),  # type: ignore[index]
+                                taken_odds=float(op["当前市场赔率"]),  # type: ignore[index]
+                                stake=float(op["建议注额"]),  # type: ignore[index]
+                                notes=str(cand["notes"]),
+                            )
+                    st.success(f"已将 {len(ledger_batch_candidates)} 笔未开球高置信正 EV 买点锁存入『实盘账本与 CLV 审计』！次日点实时同步即可自动批改红黑。")
+
+            if st.session_state.get("_sent_tab2_notice"):
+                st.success(str(st.session_state.pop("_sent_tab2_notice")))
+
+            if picked_label:
+                fx_sel = fixture_lookup[picked_label]
+                pin_sel_drill = odds_client_live.lookup_cached_only(fx_sel.home_team, fx_sel.away_team)
+                drill_1x2 = pin_sel_drill.live_1x2 if (pin_sel_drill and pin_sel_drill.live_1x2) else fx_sel.had_odds
+
+                fx_sel_lineup = (
+                    infer_lineup_from_intel_text(fx_sel.leisu_intel, fx_sel.home_team, fx_sel.away_team)
+                    if (auto_lineup_lobby and fx_sel.leisu_intel)
+                    else None
+                )
+                fx_out = service.price_match(
+                    league=fx_sel.pool_code,
+                    home_team=fx_sel.home_team,
+                    away_team=fx_sel.away_team,
+                    neutral_venue=fx_sel.is_neutral_default,
+                    home_rank_tag=fx_sel.home_rank,
+                    away_rank_tag=fx_sel.away_rank,
+                    hhad_line=fx_sel.hhad_line if not pin_sel_drill else None,
+                    hhad_odds=fx_sel.hhad_odds if not pin_sel_drill else None,
+                    hafu_odds=getattr(fx_sel, "hafu_odds", None),
+                    kickoff_time=fx_sel.kickoff_time,
+                    open_1x2=drill_1x2,
+                    live_1x2=drill_1x2,
+                    open_ah_line=pin_sel_drill.live_ah_line if pin_sel_drill else None,
+                    live_ah_line=pin_sel_drill.live_ah_line if pin_sel_drill else None,
+                    live_ah_odds=pin_sel_drill.live_ah_odds if pin_sel_drill else None,
+                    live_ou_line=pin_sel_drill.live_ou_line if pin_sel_drill else None,
+                    live_ou_odds=pin_sel_drill.live_ou_odds if pin_sel_drill else None,
+                    devig_method=devig_method,  # type: ignore[arg-type]
+                    kelly_fraction=kelly_frac,
+                    bankroll=bankroll,
+                    lineup_impact=fx_sel_lineup,
+                )
+                if fx_out.anomaly_report.warnings:
+                    for w_msg in fx_out.anomaly_report.warnings:
+                        st.warning(w_msg)
+                if fx_sel.leisu_intel:
+                    st.info(f"**雷速推荐页赛前情报摘要**：{fx_sel.leisu_intel}")
+
+                render_live_tactical_cockpit(
+                    fx_out,
+                    competition=f"{fx_sel.competition} · {fx_sel.match_num_str}",
+                    key="tab1_tactical_cockpit",
+                )
+
+                lc1, lc2 = st.columns([1.15, 1.0])
+                with lc1:
+                    with st.container(border=True):
+                        st.plotly_chart(
+                            render_score_heatmap(fx_out.score_matrix.matrix, fx_out.home_team, fx_out.away_team),
+                            width="stretch",
+                            key="tab1_score_heatmap",
+                        )
+                with lc2:
+                    with st.container(border=True):
+                        rt0, rt1, rt2 = st.tabs(
+                            [
+                                ":material/paid: 本场全部买点(凯利排序)",
+                                ":material/balance: 公平亚盘梯队",
+                                ":material/schedule: 半全场九宫格",
+                            ]
+                        )
+                        with rt0:
+                            st.caption(
+                                f"**近15场运气体检 (G-xG)**：{fx_out.home_team} `{getattr(fx_out, 'home_luck_15', 0.0):+.2f}` "
+                                f"｜ {fx_out.away_team} `{getattr(fx_out, 'away_luck_15', 0.0):+.2f}` "
+                                "*(>+0.45 代表严重运气透支易爆冷，<-0.45 代表倒霉欠运易反弹)*"
+                            )
+                            if fx_out.opportunities:
+                                t1_opp = pd.DataFrame(fx_out.opportunities)[
+                                    ["玩法", "方向", "当前市场赔率", "模型公平赔率", "预期收益率 EV", "建议注额"]
+                                ].copy()
+                                t1_opp["预期收益率 EV"] = (t1_opp["预期收益率 EV"] * 100).map("{:+.1f}%".format)
+                                st.dataframe(t1_opp, width="stretch", hide_index=True, alt="单场全部正负EV买点凯利排行表", key="tab1_all_opps")
+                                if fx_out.best_opportunity:
+                                    b_op1 = fx_out.best_opportunity
+                                    if st.button(
+                                        f":material/add_task: 将『{b_op1['玩法']} · {b_op1['方向']} @ {b_op1['当前市场赔率']}』记入实盘账本",
+                                        width="stretch",
+                                        key="tab1_rec_single_btn",
+                                    ):
+                                        with BetLedgerStore(service.db_path) as ldg_s1:
+                                            ldg_s1.record_bet(
+                                                kickoff_time=fx_sel.kickoff_time,
+                                                league_pool=fx_sel.pool_code,
+                                                competition=fx_sel.competition,
+                                                home_team=fx_sel.home_team,
+                                                away_team=fx_sel.away_team,
+                                                market=str(b_op1["市场"]),
+                                                selection_code=str(b_op1["选项代码"]),
+                                                selection_label=str(b_op1["方向"]),
+                                                line=b_op1["盘口线"],
+                                                model_prob=float(b_op1["模型概率"]),
+                                                fair_odds=float(b_op1["模型公平赔率"]),
+                                                taken_odds=float(b_op1["当前市场赔率"]),
+                                                stake=float(b_op1["建议注额"]) if float(b_op1["建议注额"]) > 0 else 100.0,
+                                                notes="大厅单场拆解手动记账",
+                                            )
+                                        st.success("已成功锁存入『实盘账本与 CLV 审计』页签！")
+                            else:
+                                st.caption("当前场次暂无实时盘口，请参考右侧公平亚盘梯队或送入 Tab 2 粘贴赔率。")
+                        with rt1:
+                            st.markdown(f"**{fx_sel.competition}：{fx_out.home_team} vs {fx_out.away_team} — 衍生公平亚盘梯队**")
+                            st.dataframe(pd.DataFrame(fx_out.ah_ladder), width="stretch", hide_index=True, alt="今日单场公平亚盘表", key="tab1_ah_ladder")
+                        with rt2:
+                            htft = fx_out.htft_analysis
+                            if htft:
+                                st.caption(
+                                    f"**上下半场节奏画像**：{fx_out.home_team} `{htft.home_tempo_tag}` ｜ {fx_out.away_team} `{htft.away_tempo_tag}`  \n"
+                                    f"**半场期望进球**：`{htft.lambda_ht_home:.2f} : {htft.lambda_ht_away:.2f}` ｜ "
+                                    f"**半场无水欧赔**：`{htft.ht_fair_odds_1x2[0]:.2f} / {htft.ht_fair_odds_1x2[1]:.2f} / {htft.ht_fair_odds_1x2[2]:.2f}` ｜ "
+                                    f"**半场 0-0 率**：`{htft.ht_0_0_prob*100:.1f}%`"
+                                )
+                                if htft.best_value_pick:
+                                    bvp = htft.best_value_pick
+                                    st.success(
+                                        f"半全场高价值信号：**{bvp['半全场选项']}** @ 体彩 `{bvp['体彩半全场赔率']}` "
+                                        f"（无水底价 `{bvp['无水公平赔率']}`，EV `{bvp['预期收益率 EV']*100:+.1f}%`）— {bvp['剧本解读']}"
+                                    )
+                                st.dataframe(pd.DataFrame(htft.matrix_3x3_df_rows), width="stretch", hide_index=True, alt="半全场3x3九宫格", key="tab1_htft_3x3")
+                                htft_disp = pd.DataFrame(htft.rows)[["半全场选项", "模型概率", "无水公平赔率", "体彩半全场赔率", "预期收益率 EV", "剧本解读"]].copy()
+                                htft_disp["模型概率"] = (htft_disp["模型概率"] * 100).map("{:.1f}%".format)
+                                htft_disp["预期收益率 EV"] = htft_disp["预期收益率 EV"].map(lambda v: f"{v*100:+.1f}%" if pd.notna(v) else "-")
+                                st.dataframe(htft_disp, width="stretch", hide_index=True, alt="半全场9项概率与价值表", key="tab1_htft_9rows")
+
+# ==================== Tab 2: 单场精算定价与亚盘看盘 ====================
+with tab_single:
+    comp_map = bundle.get("competitions_map") or {}
+    if league_code.startswith("GLOBAL_") and len(comp_map) > 1:
+        filter_opts = ["全部球队 (支持跨联赛欧冠/亚冠自由对阵)"] + list(comp_map.keys())
+        if st.session_state.get("single_sub_comp") not in filter_opts:
+            st.session_state["single_sub_comp"] = filter_opts[0]
+        sub_comp = st.selectbox(
+            "按赛事快速筛选候选球队（选『全部球队』可自由组合任意跨国欧冠/亚冠/世界杯对阵）",
+            options=filter_opts,
+            key="single_sub_comp",
+        )
+        active_teams = bundle["teams"] if sub_comp.startswith("全部") else comp_map.get(sub_comp, bundle["teams"])
+    else:
+        sub_comp = league_code
+        active_teams = bundle["teams"]
+
+    if st.session_state.get("single_home_team") not in active_teams:
+        st.session_state["single_home_team"] = active_teams[0]
+
+    col_t1, col_t2 = st.columns(2)
+    with col_t1:
+        home_team = st.selectbox("主队 (Home Team)", options=active_teams, key="single_home_team")
+    with col_t2:
+        away_opts = [t for t in active_teams if t != home_team] or active_teams
+        if st.session_state.get("single_away_team") not in away_opts:
+            st.session_state["single_away_team"] = away_opts[0]
+        away_team = st.selectbox("客队 (Away Team)", options=away_opts, key="single_away_team")
+
+    # 切换主客队时：优先从本地平博缓存自动填满 12 格（欧赔+亚盘+大小球），次选体彩实时欧赔！
+    today_fxs = cached_today_upcoming()
+    matched_today_fx = next((f for f in today_fxs if f.home_team == home_team and f.away_team == away_team), None)
+    cur_pair_sig = f"{league_code}::{home_team}::{away_team}"
+    if st.session_state.get("_last_autofill_pair") != cur_pair_sig:
+        st.session_state["_last_autofill_pair"] = cur_pair_sig
+        cached_pin = TheOddsAPIClient(ENGINE_ROOT / "data", api_key=odds_api_key).lookup_cached_only(home_team, away_team)
+        if cached_pin and cached_pin.has_any:
+            apply_odds_bundle_to_session(cached_pin)
+        elif matched_today_fx and matched_today_fx.had_odds:
+            apply_odds_bundle_to_session(autofill_from_upcoming_fixture(matched_today_fx))
+        else:
+            st.session_state.pop("autofill_status_msg", None)
+
+    col_m1, col_m2 = st.columns([1.8, 1.0], vertical_alignment="bottom")
+    with col_m1:
+        venue_labels = {
+            "standard": "常规主客场 (启用联赛主场系数)",
+            "neutral": "大赛中立场 (γ=1.0 主场归零)",
+            "host_home": "东道主模式 (主队享东道主加成)",
+            "host_away": "东道主模式 (客队享东道主加成)",
+        }
+        default_v = "neutral" if league_code == "GLOBAL_INTL" else "standard"
+        venue_sel = st.segmented_control(
+            "场地与东道主宏观设定",
+            options=list(venue_labels.keys()),
+            format_func=lambda k: venue_labels[k],
+            default=default_v,
+        ) or default_v
+    with col_m2:
+        knockout_flag = st.toggle("大赛淘汰赛阶段 (90分钟降速 + 平局 ρ 收紧)", value=False)
+
+    # ==================== 机构级升级：首发阵容 / 核心伤停与杯赛轮换定量 λ 折算器 ====================
+    with st.expander(":material/medical_services: 首发阵容 / 核心伤停与杯赛轮换定量 λ 折算器（直接重算期望进球与公平盘口）", expanded=False):
+        st.caption(
+            "对标职业庄家临场首发折算模型：当出现头号射手伤停、后防核心红牌或杯赛二队大轮换时，在对数泊松空间定量修正主客期望进球 (λ_主, λ_客)，并同步联动全部 1X2、亚盘、大小球与半全场底价。"
+        )
+        lu_pref = f"lu_{home_team}_{away_team}"
+
+        def _auto_fill_lineup_from_intel_cb(intel_str: str, h_t: str, a_t: str, pref: str) -> None:
+            parsed_lu = infer_lineup_from_intel_text(intel_str, h_t, a_t)
+            st.session_state[f"{pref}_h_att"] = parsed_lu.home.missing_star_attacker
+            st.session_state[f"{pref}_h_mid"] = parsed_lu.home.missing_key_playmaker
+            st.session_state[f"{pref}_h_def"] = parsed_lu.home.missing_core_defender_or_gk
+            st.session_state[f"{pref}_h_rot"] = parsed_lu.home.rotation_level
+            st.session_state[f"{pref}_a_att"] = parsed_lu.away.missing_star_attacker
+            st.session_state[f"{pref}_a_mid"] = parsed_lu.away.missing_key_playmaker
+            st.session_state[f"{pref}_a_def"] = parsed_lu.away.missing_core_defender_or_gk
+            st.session_state[f"{pref}_a_rot"] = parsed_lu.away.rotation_level
+
+        if matched_today_fx and matched_today_fx.leisu_intel:
+            st.button(
+                ":material/auto_awesome: 一键从本场雷速赛前情报自动识别伤停与轮换",
+                on_click=_auto_fill_lineup_from_intel_cb,
+                args=(matched_today_fx.leisu_intel, home_team, away_team, lu_pref),
+                key=f"{lu_pref}_btn_auto",
+            )
+
+        lu_c1, lu_c2 = st.columns(2)
+        with lu_c1:
+            st.markdown(f"**主队『{home_team}』临场阵容修正**")
+            h_miss_att = st.checkbox("头号射手 / 锋线核心缺阵 (-13.5% 进攻)", key=f"{lu_pref}_h_att")
+            h_miss_mid = st.checkbox("中场组织核心缺阵 (-8% 进攻 / +4.6% 失球)", key=f"{lu_pref}_h_mid")
+            h_miss_def = st.checkbox("主力门将 / 后防统帅缺阵 (+13.3% 对手进球)", key=f"{lu_pref}_h_def")
+            h_rot_lvl = st.selectbox(
+                "主队轮换幅度",
+                options=list(ROTATION_LABELS.keys()),
+                format_func=lambda k: ROTATION_LABELS[k],
+                key=f"{lu_pref}_h_rot",
+            )
+            h_str_pct = st.slider("主队首发战力微调 (%)", min_value=70, max_value=108, value=100, step=2, key=f"{lu_pref}_h_pct")
+        with lu_c2:
+            st.markdown(f"**客队『{away_team}』临场阵容修正**")
+            a_miss_att = st.checkbox("头号射手 / 锋线核心缺阵 (-13.5% 进攻)", key=f"{lu_pref}_a_att")
+            a_miss_mid = st.checkbox("中场组织核心缺阵 (-8% 进攻 / +4.6% 失球)", key=f"{lu_pref}_a_mid")
+            a_miss_def = st.checkbox("主力门将 / 后防统帅缺阵 (+13.3% 对手进球)", key=f"{lu_pref}_a_def")
+            a_rot_lvl = st.selectbox(
+                "客队轮换幅度",
+                options=list(ROTATION_LABELS.keys()),
+                format_func=lambda k: ROTATION_LABELS[k],
+                key=f"{lu_pref}_a_rot",
+            )
+            a_str_pct = st.slider("客队首发战力微调 (%)", min_value=70, max_value=108, value=100, step=2, key=f"{lu_pref}_a_pct")
+
+        tab2_lineup_inp = MatchLineupAdjustmentInput(
+            home=TeamLineupImpact(
+                missing_star_attacker=h_miss_att,
+                missing_key_playmaker=h_miss_mid,
+                missing_core_defender_or_gk=h_miss_def,
+                rotation_level=h_rot_lvl,  # type: ignore[arg-type]
+                custom_strength_pct=float(h_str_pct),
+            ),
+            away=TeamLineupImpact(
+                missing_star_attacker=a_miss_att,
+                missing_key_playmaker=a_miss_mid,
+                missing_core_defender_or_gk=a_miss_def,
+                rotation_level=a_rot_lvl,  # type: ignore[arg-type]
+                custom_strength_pct=float(a_str_pct),
+            ),
+        )
+
+    h_mv_override: float | None = None
+    a_mv_override: float | None = None
+    if league_code == "GLOBAL_INTL":
+        with st.container(border=True):
+            st.markdown("**26 人大名单德转身价先验锚（百万欧元 M€，可按本届最新征召名单实时微调）**")
+            mv_c1, mv_c2 = st.columns(2)
+            with mv_c1:
+                h_mv_override = st.number_input(
+                    f"{home_team} 26人总身价 (M€)",
+                    min_value=2.0,
+                    max_value=2500.0,
+                    value=float(get_national_squad_value_meur(home_team)),
+                    step=10.0,
+                    key=f"mv_h_{home_team}",
+                )
+            with mv_c2:
+                a_mv_override = st.number_input(
+                    f"{away_team} 26人总身价 (M€)",
+                    min_value=2.0,
+                    max_value=2500.0,
+                    value=float(get_national_squad_value_meur(away_team)),
+                    step=10.0,
+                    key=f"mv_a_{away_team}",
+                )
+
+    # ==================== 免手敲自动填盘双通道（方案 A + 方案 B，严格位于输入控件创建前） ====================
+    with st.container(border=True):
+        st.markdown("**免手敲自动填盘中心（支持平博官方 API 全自动拉取 / 雷速网页复制 1 秒智能解析 / 体彩自动带入）**")
+        auto_c1, auto_c2 = st.columns([1.0, 1.45])
+        with auto_c1:
+            st.caption("**方案 A：官方接口直连平博 Pinnacle（全自动）**")
+            if st.button(":material/cloud_sync: 一键拉取平博 Pinnacle 实时全盘口", type="primary", width="stretch"):
+                if not odds_api_key:
+                    st.warning("请先在左侧边栏展开『配置平博 Pinnacle 自动接口 (The Odds API)』填入免费 API Key（或直接使用右侧方案 B 粘贴秒填）！")
+                else:
+                    comp_hint = (
+                        matched_today_fx.competition
+                        if matched_today_fx
+                        else (league_code if not sub_comp.startswith("全部") else league_code)
+                    )
+                    try:
+                        with st.spinner(f"正在查询 The Odds API ({home_team} vs {away_team}) 平博盘口..."):
+                            client = TheOddsAPIClient(ENGINE_ROOT / "data", api_key=odds_api_key)
+                            api_bundle = client.fetch_match_pinnacle_odds(home_team, away_team, league_or_comp=comp_hint)
+                        if api_bundle and api_bundle.has_any:
+                            apply_odds_bundle_to_session(api_bundle)
+                        else:
+                            st.warning("当前官方接口暂未查到该场次（可能属于次级洲际资格赛或尚未开盘），可使用右侧方案 B 粘贴雷速文字一键填入。")
+                    except Exception as exc:
+                        st.error(f"拉取 The Odds API 失败：{exc}")
+            if matched_today_fx and matched_today_fx.had_odds:
+                if st.button(":material/refresh: 重置为今日中国体彩实时欧赔", width="stretch"):
+                    apply_odds_bundle_to_session(autofill_from_upcoming_fixture(matched_today_fx))
+
+        with auto_c2:
+            st.caption("**方案 B：雷速三合一/亚盘/欧赔复制 1 秒填满 12 格（支持整页 `Ctrl+A` 复制自动找『平博』、自动转受让正负号与香港盘 `+1`）**")
+            paste_raw = st.text_area(
+                "粘贴雷速文字",
+                height=72,
+                label_visibility="collapsed",
+                placeholder="示例：直接在雷速网页框选复制平博行（或 Ctrl+A 全选复制整页）粘贴到这里，如：平博 4.10 3.59 1.64 5.43 4.82 1.44 0.85 受半球/一球 0.95 0.76 受一球/球半 0.91 0.87 3/3.5 0.92",
+            )
+            if st.button(":material/auto_fix_high: 智能解析粘贴内容并自动填满下方全部盘口", width="stretch"):
+                parsed_b = parse_pasted_odds_text(paste_raw)
+                if parsed_b.has_any:
+                    apply_odds_bundle_to_session(parsed_b)
+                else:
+                    st.warning("未在粘贴内容中识别出有效欧赔/亚盘/大小球数字，请确认复制了包含赔率数字的文本行。")
+
+        if st.session_state.get("autofill_status_msg"):
+            st.success(str(st.session_state["autofill_status_msg"]))
+
+    with st.expander("核对或微调市场初盘与临场赔率（已由上方自动填入，也可随时手动微调）", expanded=True):
+        ah_cn_names = {
+            -2.5: "-2.50 (主让两球半)",
+            -2.25: "-2.25 (主让两球/两球半)",
+            -2.0: "-2.00 (主让两球)",
+            -1.75: "-1.75 (主让球半/两球)",
+            -1.5: "-1.50 (主让球半)",
+            -1.25: "-1.25 (主让一球/球半)",
+            -1.0: "-1.00 (主让一球)",
+            -0.75: "-0.75 (主让半球/一球)",
+            -0.5: "-0.50 (主让半球)",
+            -0.25: "-0.25 (主让平手/半球)",
+            0.0: "0.00 (平手盘)",
+            0.25: "+0.25 (受平手/半球 · 客让0.25)",
+            0.5: "+0.50 (受半球 · 客让0.5)",
+            0.75: "+0.75 (受半球/一球 · 客让0.75)",
+            1.0: "+1.00 (受一球 · 客让1.0)",
+            1.25: "+1.25 (受一球/球半 · 客让1.25)",
+            1.5: "+1.50 (受球半 · 客让1.5)",
+            1.75: "+1.75 (受球半/两球 · 客让1.75)",
+            2.0: "+2.00 (受两球 · 客让2.0)",
+            2.25: "+2.25 (受两球/两球半 · 客让2.25)",
+            2.5: "+2.50 (受两球半 · 客让2.5)",
+        }
+        odds_fmt = st.segmented_control(
+            "手动输入时亚盘与大小球水位格式（通过上方『方案 A / 方案 B』自动填入时已自动换算为十进制含本）",
+            options=["十进制含本 (如 1.87)", "雷速香港盘净水位 (如 0.87，自动+1)"],
+            key="w_odds_fmt",
+        ) or "十进制含本 (如 1.87)"
+        is_hk_water = odds_fmt.startswith("雷速香港盘")
+
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            st.markdown("**1X2 胜平负赔率（初盘 -> 临场）**")
+            enable_1x2 = st.checkbox("启用 1X2 价值比对", key="w_en_1x2")
+            oh_open = st.number_input("初盘 主胜", min_value=1.01, step=0.02, format="%.2f", key="w_oh_open")
+            od_open = st.number_input("初盘 平局", min_value=1.01, step=0.05, format="%.2f", key="w_od_open")
+            oa_open = st.number_input("初盘 客胜", min_value=1.01, step=0.05, format="%.2f", key="w_oa_open")
+            oh_live = st.number_input("临场 主胜", min_value=1.01, step=0.02, format="%.2f", key="w_oh_live")
+            od_live = st.number_input("临场 平局", min_value=1.01, step=0.05, format="%.2f", key="w_od_live")
+            oa_live = st.number_input("临场 客胜", min_value=1.01, step=0.05, format="%.2f", key="w_oa_live")
+
+        with c2:
+            st.markdown("**亚盘让球 AH（雷速写『受...』请选正数 `+`）**")
+            enable_ah = st.checkbox("启用亚盘价值与跨档监控", key="w_en_ah")
+            ah_lines_choices = list(ah_cn_names.keys())
+            open_ah_ln = st.selectbox(
+                "初盘 主队亚盘线",
+                options=ah_lines_choices,
+                format_func=lambda v: ah_cn_names[v],
+                key="w_open_ah_ln",
+            )
+            live_ah_ln = st.selectbox(
+                "临场 主队亚盘线",
+                options=ah_lines_choices,
+                format_func=lambda v: ah_cn_names[v],
+                key="w_live_ah_ln",
+            )
+            if is_hk_water:
+                ah_h_raw = st.number_input("临场 主队香港盘净水位 (如 0.76)", min_value=0.05, value=0.92, step=0.02, format="%.2f")
+                ah_a_raw = st.number_input("临场 客队香港盘净水位 (如 0.91)", min_value=0.05, value=0.98, step=0.02, format="%.2f")
+                ah_h_odds, ah_a_odds = 1.0 + ah_h_raw, 1.0 + ah_a_raw
+            else:
+                ah_h_odds = st.number_input("临场 主队亚盘赔率 (十进制含本)", min_value=1.01, step=0.02, format="%.2f", key="w_ah_h_odds")
+                ah_a_odds = st.number_input("临场 客队亚盘赔率 (十进制含本)", min_value=1.01, step=0.02, format="%.2f", key="w_ah_a_odds")
+
+        with c3:
+            st.markdown("**大小球 Over/Under（支持 2.25 / 2.75 / 3.25 等）**")
+            enable_ou = st.checkbox("启用大小球价值比对", key="w_en_ou")
+            ou_lines_choices = [1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 3.75, 4.0]
+            live_ou_ln = st.selectbox("临场 大小球盘口线", options=ou_lines_choices, key="w_live_ou_ln")
+            if is_hk_water:
+                ou_o_raw = st.number_input("临场 大球香港盘净水位 (Over)", min_value=0.05, value=0.93, step=0.02, format="%.2f")
+                ou_u_raw = st.number_input("临场 小球香港盘净水位 (Under)", min_value=0.05, value=0.97, step=0.02, format="%.2f")
+                ou_over_odds, ou_under_odds = 1.0 + ou_o_raw, 1.0 + ou_u_raw
+            else:
+                ou_over_odds = st.number_input("临场 大球赔率 (Over 含本)", min_value=1.01, step=0.02, format="%.2f", key="w_ou_o_odds")
+                ou_under_odds = st.number_input("临场 小球赔率 (Under 含本)", min_value=1.01, step=0.02, format="%.2f", key="w_ou_u_odds")
+
+        # 智能正负号防填反校验：欧赔客队明显热门而亚盘误选成主让负数（或反之）
+        if enable_1x2 and enable_ah:
+            if oa_live + 0.35 < oh_live and live_ah_ln < -0.01:
+                st.error(
+                    f"亚盘正负号核对提醒：你输入的欧赔显示客队『{away_team}』是强队低赔方（客胜 {oa_live:.2f} << 主胜 {oh_live:.2f}），"
+                    f"雷速上的『受...』代表主队受让正数盘口！请将上方亚盘线从 `{live_ah_ln:+.2f}` 改为 **`+{abs(open_ah_ln):.2f} -> +{abs(live_ah_ln):.2f}`（受让）**。"
+                )
+            elif oh_live + 0.35 < oa_live and live_ah_ln > 0.01:
+                st.error(
+                    f"亚盘正负号核对提醒：你输入的欧赔显示主队『{home_team}』是强队低赔方（主胜 {oh_live:.2f} << 客胜 {oa_live:.2f}），"
+                    f"主队让球应选负数盘口（如 **`-{abs(live_ah_ln):.2f}`**），请核对是否误选成了主受让正数！"
+                )
+
+    # 自动同步今日实时大厅已抓取到的国内联赛排名标签（确保次级联赛杯赛球队在 Tab 2 与 Tab 1 定价完全一致）
+    team_rank_lookup: dict[str, str] = {}
+    for _fx in cached_today_upcoming():
+        if _fx.home_rank:
+            team_rank_lookup[_fx.home_team] = _fx.home_rank
+        if _fx.away_rank:
+            team_rank_lookup[_fx.away_team] = _fx.away_rank
+
+    res = service.price_match(
+        league=league_code,
+        home_team=home_team,
+        away_team=away_team,
+        venue_mode=venue_sel,  # type: ignore[arg-type]
+        knockout_stage=knockout_flag,
+        home_squad_meur=h_mv_override,
+        away_squad_meur=a_mv_override,
+        kickoff_time=matched_today_fx.kickoff_time if matched_today_fx else None,
+        home_rank_tag=team_rank_lookup.get(home_team),
+        away_rank_tag=team_rank_lookup.get(away_team),
+        hafu_odds=getattr(matched_today_fx, "hafu_odds", None) if matched_today_fx else None,
+        open_1x2=(oh_open, od_open, oa_open) if enable_1x2 else None,
+        live_1x2=(oh_live, od_live, oa_live) if enable_1x2 else None,
+        open_ah_line=open_ah_ln if enable_ah else None,
+        live_ah_line=live_ah_ln if enable_ah else None,
+        live_ah_odds=(ah_h_odds, ah_a_odds) if enable_ah else None,
+        live_ou_line=live_ou_ln if enable_ou else None,
+        live_ou_odds=(ou_over_odds, ou_under_odds) if enable_ou else None,
+        devig_method=devig_method,  # type: ignore[arg-type]
+        kelly_fraction=kelly_frac,
+        bankroll=bankroll,
+        lineup_impact=tab2_lineup_inp,
+    )
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("校准期望进球 (λ_主 : λ_客)", f"{res.lambda_home:.2f} : {res.lambda_away:.2f}", f"总期望 {res.lambda_home + res.lambda_away:.2f} 球", border=True)
+    k2.metric(
+        "无水公平欧赔 (1 / X / 2)",
+        f"{res.fair_odds_1x2[0]:.2f} / {res.fair_odds_1x2[1]:.2f} / {res.fair_odds_1x2[2]:.2f}",
+        f"胜率 {res.final_probs_1x2[0]*100:.1f}% / {res.final_probs_1x2[1]*100:.1f}% / {res.final_probs_1x2[2]*100:.1f}%",
+        border=True,
+    )
+    if res.best_opportunity and res.best_opportunity["预期收益率 EV"] > 0:
+        bo = res.best_opportunity
+        k3.metric(
+            "最优正 EV 方向",
+            f"{bo['方向']} @ {bo['当前市场赔率']:.2f}",
+            f"EV {bo['预期收益率 EV']*100:+.2f}% | 建议 {bo['建议注额']:.0f}",
+            border=True,
+        )
+    else:
+        k3.metric("最优正 EV 方向", "暂无正期望买点", "建议空仓观望", border=True)
+    k4.metric("盘口异动风控评级", res.anomaly_report.rating, f"有效 Elo 差 {res.context_features['elo_diff']:+.0f}", border=True)
+
+    if res.anomaly_report.warnings:
+        for w_msg in res.anomaly_report.warnings:
+            st.warning(w_msg, title="盘口异动风控提示")
+
+    # 动态绿茵攻防脉冲沙盘 + 10,000 次真·蒙特卡洛抽样推演器
+    render_live_tactical_cockpit(
+        res,
+        competition=f"{league_code} · 单场深度推演舱",
+        key="tab2_tactical_cockpit",
+    )
+
+    left_col, right_col = st.columns([1.15, 1.0])
+    with left_col:
+        with st.container(border=True):
+            viz_t1, viz_t2 = st.tabs([":material/grid_on: 10x10 精确比分热力图", ":material/radar: 主客队六维战力雷达图"])
+            with viz_t1:
+                st.plotly_chart(
+                    render_score_heatmap(res.score_matrix.matrix, res.home_team, res.away_team),
+                    width="stretch",
+                    key="tab2_score_heatmap",
+                )
+            with viz_t2:
+                st.plotly_chart(
+                    render_team_radar_chart(res, bundle["dc_model"]),
+                    width="stretch",
+                    key="tab2_team_radar",
+                )
+            st.markdown("**Top 5 最可能波胆及理论公平赔率**")
+            score_df = pd.DataFrame(
+                [
+                    {
+                        "排名": idx + 1,
+                        "精确比分 (主-客)": s["score"],
+                        "发生概率": f"{float(s['prob'])*100:.2f}%",
+                        "无水公平赔率": f"{float(s['fair_odds']):.2f}",
+                    }
+                    for idx, s in enumerate(res.top5_scores)
+                ]
+            )
+            st.dataframe(score_df, width="stretch", hide_index=True, alt="Top 5 波胆理论赔率表")
+
+    with right_col:
+        with st.container(border=True):
+            st.markdown("**市场赔率去水对比、EV 与分数凯利仓位表**")
+            if res.opportunities:
+                opp_df = pd.DataFrame(res.opportunities)[
+                    ["玩法", "方向", "模型概率", "模型公平赔率", "庄家去水概率", "当前市场赔率", "预期收益率 EV", "0.25x凯利比例", "建议注额"]
+                ].copy()
+                opp_df["模型概率"] = (opp_df["模型概率"] * 100).map("{:.2f}%".format)
+                opp_df["庄家去水概率"] = (opp_df["庄家去水概率"] * 100).map("{:.2f}%".format)
+                opp_df["预期收益率 EV"] = (opp_df["预期收益率 EV"] * 100).map("{:+.2f}%".format)
+                opp_df["0.25x凯利比例"] = (opp_df["0.25x凯利比例"] * 100).map("{:.2f}%".format)
+                st.dataframe(opp_df, width="stretch", hide_index=True, alt="市场与模型价值对比表")
+
+                rec_c1, rec_c2, rec_c3 = st.columns([1.5, 0.8, 1.0], vertical_alignment="bottom")
+                opp_labels_map = {
+                    f"{o['玩法']} · {o['方向']} @ {o['当前市场赔率']:.2f} (EV {o['预期收益率 EV']*100:+.1f}%)": o
+                    for o in res.opportunities
+                }
+                with rec_c1:
+                    chosen_opp_lbl = st.selectbox(
+                        "选择买点记入『实盘账本与 CLV 审计』",
+                        options=list(opp_labels_map.keys()),
+                        key="tab2_ledger_opp_sel",
+                    )
+                sel_op_obj = opp_labels_map[chosen_opp_lbl]
+                default_st = float(sel_op_obj["建议注额"]) if float(sel_op_obj["建议注额"]) >= 10.0 else 100.0
+                with rec_c2:
+                    custom_stake_t2 = st.number_input(
+                        "拟下注额",
+                        min_value=10.0,
+                        max_value=1000000.0,
+                        value=default_st,
+                        step=50.0,
+                        key=f"tab2_stk_{home_team}_{away_team}_{sel_op_obj['市场']}_{sel_op_obj['选项代码']}",
+                    )
+                with rec_c3:
+                    if st.button(":material/bookmark_add: 锁存记入实盘账本", type="primary", width="stretch", key="tab2_rec_btn"):
+                        ko_dt = matched_today_fx.kickoff_time if matched_today_fx else pd.Timestamp.now().to_pydatetime().replace(tzinfo=None, microsecond=0)
+                        comp_tag = matched_today_fx.competition if matched_today_fx else (sub_comp if not str(sub_comp).startswith("全部") else league_code)
+                        with BetLedgerStore(service.db_path) as ldg_t2:
+                            ldg_t2.record_bet(
+                                kickoff_time=ko_dt,
+                                league_pool=league_code,
+                                competition=str(comp_tag),
+                                home_team=res.home_team,
+                                away_team=res.away_team,
+                                market=str(sel_op_obj["市场"]),
+                                selection_code=str(sel_op_obj["选项代码"]),
+                                selection_label=str(sel_op_obj["方向"]),
+                                line=sel_op_obj["盘口线"],
+                                model_prob=float(sel_op_obj["模型概率"]),
+                                fair_odds=float(sel_op_obj["模型公平赔率"]),
+                                taken_odds=float(sel_op_obj["当前市场赔率"]),
+                                stake=float(custom_stake_t2),
+                                notes="单场看盘器锁存" + (" (含阵容修正)" if tab2_lineup_inp.is_active else ""),
+                            )
+                        st.success("已锁存入『实盘账本与 CLV 审计』页签！完场同步后将自动批改红黑与结算盈亏。")
+            else:
+                st.info("请勾选上方盘口开关以查看 EV 与凯利建议。")
+
+            with st.expander("查看半全场 (HT/FT) 九宫格精算与上下半场节奏画像", expanded=True):
+                htft2 = res.htft_analysis
+                if htft2:
+                    st.caption(
+                        f"**节奏画像**：{res.home_team} `{htft2.home_tempo_tag}` ｜ {res.away_team} `{htft2.away_tempo_tag}`  \n"
+                        f"**半场期望进球**：`{htft2.lambda_ht_home:.2f} : {htft2.lambda_ht_away:.2f}` ｜ "
+                        f"**半场无水欧赔**：`{htft2.ht_fair_odds_1x2[0]:.2f} / {htft2.ht_fair_odds_1x2[1]:.2f} / {htft2.ht_fair_odds_1x2[2]:.2f}` ｜ "
+                        f"**半场 0-0 率**：`{htft2.ht_0_0_prob*100:.1f}%`"
+                    )
+                    if htft2.best_value_pick:
+                        bvp2 = htft2.best_value_pick
+                        st.success(
+                            f"半全场高价值买点：**{bvp2['半全场选项']}** @ 体彩 `{bvp2['体彩半全场赔率']}` "
+                            f"（无水底价 `{bvp2['无水公平赔率']}`，EV `{bvp2['预期收益率 EV']*100:+.1f}%`）— {bvp2['剧本解读']}"
+                        )
+                    st.dataframe(pd.DataFrame(htft2.matrix_3x3_df_rows), width="stretch", hide_index=True, alt="半全场九宫格表", key="tab2_htft_3x3")
+                    htft2_disp = pd.DataFrame(htft2.rows)[["半全场选项", "模型概率", "无水公平赔率", "体彩半全场赔率", "预期收益率 EV", "剧本解读"]].copy()
+                    htft2_disp["模型概率"] = (htft2_disp["模型概率"] * 100).map("{:.1f}%".format)
+                    htft2_disp["预期收益率 EV"] = htft2_disp["预期收益率 EV"].map(lambda v: f"{v*100:+.1f}%" if pd.notna(v) else "-")
+                    st.dataframe(htft2_disp, width="stretch", hide_index=True, alt="半全场9项明细表", key="tab2_htft_9rows")
+            with st.expander("查看全档位无水公平亚盘梯队表 (-1.5 ~ +1.0)"):
+                st.dataframe(pd.DataFrame(res.ah_ladder), width="stretch", hide_index=True, alt="全档位亚盘梯队表", key="tab2_ah_ladder")
+            with st.expander("查看全档位无水公平大小球梯队表 (1.75 ~ 3.50)"):
+                st.dataframe(pd.DataFrame(res.ou_ladder), width="stretch", hide_index=True, alt="全档位大小球梯队表", key="tab2_ou_ladder")
+
+    st.divider()
+    with st.container(border=True):
+        st.subheader("可选外挂情报解析器（不改模型数学概率，仅作突发伤停/轮换风控刹车）")
+        intel_c1, intel_c2 = st.columns([2, 1])
+        with intel_c1:
+            intel_text = st.text_area(
+                "粘贴赛前伤停、发布会轮换摘要或必发交易备注（无 API Key 时自动运行本地规则引擎）：",
+                placeholder="例如：主队头号射手红牌停赛，三天后有欧冠淘汰赛次回合，主帅确认本轮大幅轮换...",
+                height=90,
+            )
+        with intel_c2:
+            api_base = st.text_input("OpenAI 兼容接口地址 (可选)", value="https://api.openai.com/v1")
+            api_model = st.text_input("模型名称 (可选)", value="gpt-4o-mini")
+            api_key_in = st.text_input("API Key (留空则纯本地规则解析)", type="password")
+
+        if st.button("解析赛前情报并复核仓位安全系数"):
+            parser = ExternalIntelParser(api_key=api_key_in, base_url=api_base, model=api_model)
+            best_dir = res.best_opportunity["方向"] if res.best_opportunity else "观望"
+            intel_res = parser.parse(intel_text, res.home_team, res.away_team, best_dir)
+            st.markdown(
+                f"- **解析引擎模式**：`{intel_res.mode}` | **情报风险等级**：**`{intel_res.risk_level}`** "
+                f"| **凯利安全刹车系数**：`{intel_res.kelly_brake_factor:.2f}x`\n"
+                f"- **提取标签**：{', '.join(intel_res.tags) if intel_res.tags else '无异常标签'}\n"
+                f"- **风控结论**：{intel_res.summary_cn}"
+            )
+
+# ==================== Tab 3: 万次数据剧本聚类 & 滚球(In-Play)实时推演 ====================
+with tab_inplay:
+    st.subheader("10,000 次非齐次马尔可夫『数据剧本聚类』与滚球 (In-Play) 实时精算台")
+    st.caption(
+        "用历史数据推演未来剧本的正确打开方式：拒绝单次随机动画忽悠，基于两队真实半全场进球习性与 10,000 次 6 时段状态转移模拟，"
+        "提炼本场最高频『数据剧本簇』与『历史同模镜像战』，并在开球后实时计算剩余分钟滚球无水底价与高 EV 狙击点。"
+    )
+
+    ip_teams = bundle["teams"]
+    if st.session_state.get("ip_home_sel") not in ip_teams:
+        st.session_state["ip_home_sel"] = home_team if home_team in ip_teams else ip_teams[0]
+    ip_c1, ip_c2 = st.columns(2)
+    with ip_c1:
+        ip_home = st.selectbox("推演主队", options=ip_teams, key="ip_home_sel")
+    with ip_c2:
+        ip_away_opts = [t for t in ip_teams if t != ip_home] or ip_teams
+        if st.session_state.get("ip_away_sel") not in ip_away_opts:
+            st.session_state["ip_away_sel"] = away_team if away_team in ip_away_opts else ip_away_opts[0]
+        ip_away = st.selectbox("推演客队", options=ip_away_opts, key="ip_away_sel")
+
+    ip_fx_match = next((f for f in cached_today_upcoming() if f.home_team == ip_home and f.away_team == ip_away), None)
+    ip_pre = service.price_match(
+        league=league_code,
+        home_team=ip_home,
+        away_team=ip_away,
+        home_rank_tag=ip_fx_match.home_rank if ip_fx_match else None,
+        away_rank_tag=ip_fx_match.away_rank if ip_fx_match else None,
+        kickoff_time=ip_fx_match.kickoff_time if ip_fx_match else None,
+    )
+    ht_profs_map = bundle.get("ht_profiles") or {}
+    h_prof_ip = ht_profs_map.get(ip_home)
+    a_prof_ip = ht_profs_map.get(ip_away)
+
+    hist_cutoff_matches = bundle.get("all_matches") or []
+    if ip_fx_match:
+        cut_dt = ip_fx_match.kickoff_time - pd.Timedelta(hours=2.2)
+        hist_cutoff_matches = [m for m in hist_cutoff_matches if m.kickoff_time <= cut_dt]
+
+    scen_rep = simulate_and_cluster_scripts(
+        home_team=ip_home,
+        away_team=ip_away,
+        lambda_home=ip_pre.lambda_home,
+        lambda_away=ip_pre.lambda_away,
+        home_profile=h_prof_ip,
+        away_profile=a_prof_ip,
+        historical_matches=hist_cutoff_matches,
+    )
+
+    # ---------- 焦点大屏：雷速动画直播同款 90 分钟多剧本实时推演演播厅 ----------
+    render_leisu_broadcast_theater(
+        scen_rep=scen_rep,
+        lambda_home=ip_pre.lambda_home,
+        lambda_away=ip_pre.lambda_away,
+        home_tempo=h_prof_ip.tempo_tag if h_prof_ip else "节奏均衡",
+        away_tempo=a_prof_ip.tempo_tag if a_prof_ip else "节奏均衡",
+        key=f"tab3_leisu_bcast_{ip_home}_{ip_away}",
+    )
+
+    # ---------- 中区折叠/并列：6 时段波峰图 + 盘中条件触发器 + 历史同模镜像 ----------
+    sc_left, sc_right = st.columns([1.05, 1.25])
+    with sc_left:
+        with st.container(border=True):
+            fig_p = go.Figure()
+            fig_p.add_trace(
+                go.Bar(
+                    x=scen_rep.period_labels,
+                    y=scen_rep.home_period_lambdas,
+                    name=f"{ip_home} 时段期望进球",
+                    marker_color="#10b981",
+                )
+            )
+            fig_p.add_trace(
+                go.Bar(
+                    x=scen_rep.period_labels,
+                    y=scen_rep.away_period_lambdas,
+                    name=f"{ip_away} 时段期望进球",
+                    marker_color="#f43f5e",
+                )
+            )
+            fig_p.add_trace(
+                go.Scatter(
+                    x=scen_rep.period_labels,
+                    y=scen_rep.period_any_goal_probs,
+                    name="该15分钟破门概率(%)",
+                    yaxis="y2",
+                    mode="lines+markers+text",
+                    text=[f"{v:.0f}%" for v in scen_rep.period_any_goal_probs],
+                    textposition="top center",
+                    line={"color": "#38bdf8", "width": 2.5},
+                )
+            )
+            fig_p.update_layout(
+                title={"text": "90 分钟六时段攻防节奏与破门波峰推演", "font": {"size": 14, "color": "#e2e8f0"}},
+                barmode="group",
+                yaxis={"title": "期望进球 (λ)", "tickfont": {"color": "#cbd5e1"}},
+                yaxis2={"title": "破门率 (%)", "overlaying": "y", "side": "right", "range": [0, 75], "showgrid": False, "tickfont": {"color": "#38bdf8"}},
+                legend={"orientation": "h", "y": -0.22, "x": 0.5, "xanchor": "center", "font": {"color": "#cbd5e1"}},
+                paper_bgcolor="rgba(0,0,0,0)",
+                plot_bgcolor="rgba(0,0,0,0)",
+                height=345,
+                margin={"l": 35, "r": 35, "t": 42, "b": 55},
+            )
+            st.plotly_chart(fig_p, width="stretch", key="tab3_period_wave")
+
+            if scen_rep.historical_twins_summary:
+                tw_s = scen_rep.historical_twins_summary
+                st.caption(
+                    f"**历史同模基因镜像战（底库最相似 {tw_s['sample_size']} 场真实赛果统计）**：  \n"
+                    f"半场 `0:0` 率 `{tw_s['ht_00_rate']}%` ｜ 半场战平率 `{tw_s['ht_draw_rate']}%` ｜ "
+                    f"**半场 `0:0` 后下半场破蛋率 `{tw_s['2h_break_after_ht00_rate']}%`** ｜ "
+                    f"全场大 2.5 球率 `{tw_s['over25_rate']}%` ｜ 半全场大逆转率 `{tw_s['reversal_rate']}%`"
+                )
+                with st.expander("查看底库最相似的 8 场历史镜像比赛真实半全场比分"):
+                    st.dataframe(pd.DataFrame(scen_rep.historical_twins_rows), width="stretch", hide_index=True, alt="历史镜像比赛表", key="tab3_twins_df")
+
+    with sc_right:
+        with st.container(border=True):
+            st.markdown(f"**{ip_home} vs {ip_away} — 10,000 次推演自动聚类的五大『数据剧本簇』**")
+            for sc in scen_rep.scripts[:3]:
+                st.markdown(
+                    f"**Top {sc.rank} · {sc.title}** — 占比 **`{sc.probability*100:.1f}%`** *(等效公平赔率 `{sc.fair_odds:.2f}` | 典型半场 `{sc.typical_ht}` → 全场 `{sc.typical_ft}`)*  \n"
+                    f"- **数据推演逻辑**：{sc.narrative}  \n"
+                    f"- **赛前布局**：{sc.prematch_action} ｜ **滚球狙击点**：{sc.inplay_trigger}"
+                )
+            with st.expander("查看全部 5 类数据剧本完整概率表 & 四大盘中条件分支触发器", expanded=True):
+                st.dataframe(pd.DataFrame(scen_rep.conditional_triggers), width="stretch", hide_index=True, alt="盘中条件概率触发器表", key="tab3_cond_triggers")
+
+    # ---------- 下半区：开球后滚球 (In-Play) 实时剩余时间重定价器 ----------
+    st.subheader(":material/timer: 滚球 (In-Play) 实时剩余时间精算与错价狙击器")
+    with st.container(border=True):
+        live_k1, live_k2, live_k3, live_k4, live_k5, live_k6 = st.columns([1.5, 0.75, 0.75, 0.7, 0.7, 1.2])
+        with live_k1:
+            ip_minute = st.slider("当前比赛分钟 (Minute)", min_value=1, max_value=89, value=45, step=1)
+        with live_k2:
+            ip_hg = st.number_input(f"{ip_home} 当前进球", min_value=0, max_value=9, value=0, step=1)
+        with live_k3:
+            ip_ag = st.number_input(f"{ip_away} 当前进球", min_value=0, max_value=9, value=0, step=1)
+        with live_k4:
+            ip_rh = st.number_input("主队红牌", min_value=0, max_value=2, value=0, step=1)
+        with live_k5:
+            ip_ra = st.number_input("客队红牌", min_value=0, max_value=2, value=0, step=1)
+        with live_k6:
+            mom_map = {
+                -0.20: f"{ip_away} 狂攻压制",
+                -0.10: f"{ip_away} 场面略优",
+                0.0: "场面均势正常",
+                0.10: f"{ip_home} 场面略优",
+                0.20: f"{ip_home} 狂攻压制",
+            }
+            ip_mom = st.selectbox("直播场面观察微调", options=list(mom_map.keys()), index=2, format_func=lambda k: mom_map[k])
+
+        with st.expander("输入外围实时滚球盘口算 +EV（可选：不填也可直接看下方全档位无水滚球底价表）", expanded=False):
+            ic1, ic2, ic3 = st.columns(3)
+            with ic1:
+                en_ip_1x2 = st.checkbox("比对滚球全场独赢 (1X2)", value=False)
+                ip_o1 = st.number_input("滚球主胜赔率", min_value=1.02, value=2.40, step=0.05, format="%.2f")
+                ip_ox = st.number_input("滚球平局赔率", min_value=1.02, value=2.60, step=0.05, format="%.2f")
+                ip_o2 = st.number_input("滚球客胜赔率", min_value=1.02, value=3.20, step=0.05, format="%.2f")
+            with ic2:
+                en_ip_ah = st.checkbox("比对滚球亚盘 (按皇冠/平博 0:0 起算)", value=False)
+                ip_ah_ln = st.selectbox("滚球主队让球线 (0:0起算)", options=[-1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0], index=3)
+                ip_ah_h = st.number_input("滚球主队含本水位", min_value=1.02, value=1.95, step=0.02, format="%.2f")
+                ip_ah_a = st.number_input("滚球客队含本水位", min_value=1.02, value=1.93, step=0.02, format="%.2f")
+            with ic3:
+                en_ip_ou = st.checkbox("比对滚球全场大小球 (含已进球)", value=True)
+                cur_sum_g = int(ip_hg) + int(ip_ag)
+                dyn_ou_opts = [cur_sum_g + d for d in (0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5)]
+                ip_ou_ln = st.selectbox("滚球大小球盘口线", options=dyn_ou_opts, index=2)
+                ip_ou_o = st.number_input("滚球大球含本赔率 (Over)", min_value=1.02, value=1.95, step=0.02, format="%.2f")
+                ip_ou_u = st.number_input("滚球小球含本赔率 (Under)", min_value=1.02, value=1.91, step=0.02, format="%.2f")
+
+        ip_res = price_inplay_state(
+            lambda_home_pre=ip_pre.lambda_home,
+            lambda_away_pre=ip_pre.lambda_away,
+            minute=ip_minute,
+            cur_home_goals=int(ip_hg),
+            cur_away_goals=int(ip_ag),
+            red_home=int(ip_rh),
+            red_away=int(ip_ra),
+            momentum_bias=float(ip_mom),
+            home_ht_share=h_prof_ip.ht_scored_share if h_prof_ip else 0.44,
+            away_ht_share=a_prof_ip.ht_scored_share if a_prof_ip else 0.44,
+            rho_pre=bundle["dc_model"].rho_,
+            inplay_1x2_odds=(ip_o1, ip_ox, ip_o2) if en_ip_1x2 else None,
+            inplay_ah_rem_line=ip_ah_ln if en_ip_ah else None,
+            inplay_ah_rem_odds=(ip_ah_h, ip_ah_a) if en_ip_ah else None,
+            inplay_ou_line=ip_ou_ln if en_ip_ou else None,
+            inplay_ou_odds=(ip_ou_o, ip_ou_u) if en_ip_ou else None,
+            devig_method=devig_method,  # type: ignore[arg-type]
+            kelly_fraction=kelly_frac,
+            bankroll=bankroll,
+        )
+
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric(
+            f"剩余 {90 - ip_minute}' 期望再进球",
+            f"{ip_res.rem_lambda_home:.2f} : {ip_res.rem_lambda_away:.2f}",
+            f"预计还能进 {ip_res.rem_lambda_home + ip_res.rem_lambda_away:.2f} 球",
+            border=True,
+        )
+        m2.metric(
+            "滚球全场无水欧赔 (含当前比分)",
+            f"{ip_res.final_fair_odds_1x2[0]:.2f} / {ip_res.final_fair_odds_1x2[1]:.2f} / {ip_res.final_fair_odds_1x2[2]:.2f}",
+            f"胜率 {ip_res.final_probs_1x2[0]*100:.1f}% / {ip_res.final_probs_1x2[1]*100:.1f}% / {ip_res.final_probs_1x2[2]*100:.1f}%",
+            border=True,
+        )
+        m3.metric(
+            "下一球归属 vs 维持比分死水率",
+            f"主 {ip_res.next_goal_probs['home']*100:.0f}% | 客 {ip_res.next_goal_probs['away']*100:.0f}%",
+            f"全场不再进球率 {ip_res.next_goal_probs['none']*100:.1f}% | 75'后绝杀率 {ip_res.late_goal_after_75_prob*100:.1f}%",
+            border=True,
+        )
+        if ip_res.best_opportunity and ip_res.best_opportunity["预期收益率 EV"] > 0:
+            bo_ip = ip_res.best_opportunity
+            m4.metric(
+                "滚球最佳 +EV 狙击点",
+                f"{bo_ip['方向']} @ {bo_ip['当前滚球赔率']}",
+                f"EV {bo_ip['预期收益率 EV']*100:+.1f}% | 建议 {bo_ip['建议注额']:.0f}",
+                border=True,
+            )
+        else:
+            m4.metric("滚球最佳 +EV 狙击点", "参照下方无水底价表", "高于公平赔率即可切入", border=True)
+
+        if ip_res.opportunities:
+            ip_opp_df = pd.DataFrame(ip_res.opportunities).copy()
+            ip_opp_df["预期收益率 EV"] = (ip_opp_df["预期收益率 EV"] * 100).map("{:+.1f}%".format)
+            st.dataframe(ip_opp_df, width="stretch", hide_index=True, alt="滚球实盘价值对比表", key="tab3_ip_opps")
+
+        ip_l1, ip_l2, ip_l3 = st.columns([1.15, 1.15, 0.85])
+        with ip_l1:
+            st.markdown("**滚球大小球无水底价梯队（按全场最终总球数结算）**")
+            st.dataframe(pd.DataFrame(ip_res.inplay_ou_ladder), width="stretch", hide_index=True, alt="滚球大小球公平赔率表", key="tab3_ip_ou")
+        with ip_l2:
+            st.markdown("**滚球亚盘无水底价梯队（按皇冠/平博标准：此刻 0:0 起算剩余时间净胜球）**")
+            st.dataframe(pd.DataFrame(ip_res.inplay_ah_ladder), width="stretch", hide_index=True, alt="滚球亚盘公平赔率表", key="tab3_ip_ah")
+        with ip_l3:
+            st.markdown("**当前比分起最终波胆 Top 5**")
+            st.dataframe(pd.DataFrame(ip_res.top5_final_scores), width="stretch", hide_index=True, alt="滚球最终比分表", key="tab3_ip_scores")
+
+# ==================== Tab 4: 实盘账本与收盘线 CLV 审计台 ====================
+with tab_ledger:
+    st.subheader("实盘/关注单自动账本 · 次日红黑自动批改与收盘线价值 (CLV) 审计台")
+    st.caption(
+        "机构衡量模型真伪的唯一黄金标准是长期 **CLV% (Closing Line Value，入手赔率跑赢平博临场收盘赔率的幅度)**："
+        "支持一键自动扫描完场库结算 `1X2 / 亚盘0.25拆单半赢半输 / 大小球 / 让球 / 半全场`，自动生成净值曲线与分赛事归因。"
+    )
+
+    with BetLedgerStore(service.db_path) as ledger_ui:
+        act_c1, act_c2, act_c3 = st.columns([1.3, 1.1, 1.0])
+        with act_c1:
+            if st.button(":material/fact_check: 立即扫描完场比分自动批改红黑 & 刷新平博收盘 CLV", type="primary", width="stretch"):
+                clv_cnt = ledger_ui.refresh_closing_odds_from_live_cache(ENGINE_ROOT / "data")
+                st_res = ledger_ui.auto_settle_pending_bets()
+                st.success(
+                    f"自动审计完成：检查待赛单 {st_res['checked']} 笔 → 新批改完场 **{st_res['settled']}** 笔 ｜ 刷新临场收盘 CLV **{clv_cnt}** 笔！"
+                )
+
+        ldg_summary = ledger_ui.get_summary()
+        ldg_df = ledger_ui.list_dataframe()
+
+        with act_c2:
+            if not ldg_df.empty:
+                st.download_button(
+                    ":material/download: 导出完整实盘审计账本 CSV",
+                    data=ldg_df.to_csv(index=False).encode("utf-8-sig"),
+                    file_name="fair_odds_bet_ledger.csv",
+                    mime="text/csv",
+                    width="stretch",
+                )
+        with act_c3:
+            st.caption("提示：点击左侧边栏红色『实时同步刚完场比分』按钮时，也会全自动触发账本批改！")
+
+        s1, s2, s3, s4, s5 = st.columns(5)
+        s1.metric(
+            "账本总注单 / 待开奖",
+            f"{ldg_summary.total_bets} 单",
+            f"已结 {ldg_summary.settled_bets} | 待开 {ldg_summary.pending_bets}",
+            border=True,
+        )
+        s2.metric(
+            "实盘净命中率",
+            f"{ldg_summary.hit_rate_pct:.1f}%",
+            f"{ldg_summary.win_count:g}红 · {ldg_summary.push_count}走 · {ldg_summary.loss_count:g}黑",
+            border=True,
+        )
+        s3.metric(
+            "累计已结净盈亏 (PnL)",
+            f"{ldg_summary.net_pnl:+.1f}",
+            f"已结总流水 {ldg_summary.settled_staked:.0f}",
+            border=True,
+        )
+        s4.metric(
+            "实盘收益率 (ROI / Yield)",
+            f"{ldg_summary.roi_pct:+.2f}%",
+            f"下单平均预期 EV {ldg_summary.avg_ev_pct:+.2f}%",
+            border=True,
+        )
+        s5.metric(
+            "平均跑赢收盘线 (CLV%)",
+            f"{ldg_summary.avg_clv_pct:+.2f}%",
+            f"正 CLV 率 {ldg_summary.positive_clv_rate_pct:.0f}% ({ldg_summary.clv_tracked_count}单)",
+            border=True,
+        )
+
+        if ldg_df.empty:
+            st.info(
+                "当前实盘账本暂无记录。你可以在『Tab 1 今日实时大厅』点击 **一键记入未开球正EV精选**，或在『Tab 2 单场看盘器』锁存任意看好的买点！"
+            )
+        else:
+            settled_chrono = ldg_df[ldg_df["status"].isin(["WIN", "HALF_WIN", "PUSH", "HALF_LOSS", "LOSS"])].sort_values(
+                by=["kickoff_time", "bet_id"], ascending=[True, True]
+            )
+            if not settled_chrono.empty:
+                eq_c1, eq_c2 = st.columns([1.35, 1.0])
+                with eq_c1:
+                    with st.container(border=True):
+                        cum_pnl = settled_chrono["pnl"].fillna(0.0).cumsum()
+                        x_labels = [
+                            f"#{idx + 1} {r['home_team']}v{r['away_team']}"
+                            for idx, (_, r) in enumerate(settled_chrono.iterrows())
+                        ]
+                        fig_eq = go.Figure()
+                        fig_eq.add_trace(
+                            go.Scatter(
+                                x=x_labels,
+                                y=cum_pnl,
+                                mode="lines+markers",
+                                name="累计净盈亏 (PnL)",
+                                line={"color": "#10b981", "width": 2.8},
+                                fill="tozeroy",
+                                fillcolor="rgba(16, 185, 129, 0.14)",
+                            )
+                        )
+                        fig_eq.add_hline(y=0.0, line_dash="dash", line_color="#64748b")
+                        fig_eq.update_layout(
+                            title={"text": "已结算实盘注单累计净盈亏资金曲线 (Equity Curve)", "font": {"size": 14, "color": "#e2e8f0"}},
+                            yaxis={"title": "累计净盈亏", "tickfont": {"color": "#cbd5e1"}},
+                            xaxis={"tickfont": {"color": "#94a3b8"}},
+                            paper_bgcolor="rgba(0,0,0,0)",
+                            plot_bgcolor="rgba(0,0,0,0)",
+                            height=310,
+                            margin={"l": 35, "r": 20, "t": 42, "b": 35},
+                        )
+                        st.plotly_chart(fig_eq, width="stretch", key="tab_ledger_equity_curve")
+
+                with eq_c2:
+                    with st.container(border=True):
+                        st.markdown("**分玩法 / 分赛事收益与 CLV 归因统计**")
+                        grp_mkt = (
+                            settled_chrono.groupby("market", as_index=False)
+                            .agg(
+                                注单数=("bet_id", "count"),
+                                总投入=("stake", "sum"),
+                                净盈亏=("pnl", "sum"),
+                                平均CLV=("clv_pct", "mean"),
+                            )
+                        )
+                        grp_mkt["ROI%"] = (grp_mkt["净盈亏"] / grp_mkt["总投入"].clip(lower=1.0) * 100.0).map("{:+.1f}%".format)
+                        grp_mkt["净盈亏"] = grp_mkt["净盈亏"].map("{:+.1f}".format)
+                        grp_mkt["平均CLV"] = grp_mkt["平均CLV"].map(lambda v: f"{v:+.2f}%" if pd.notna(v) else "-")
+                        st.dataframe(grp_mkt, width="stretch", hide_index=True, alt="分玩法实盘归因表", key="tab_ledger_mkt_attr")
+
+            status_badge = {
+                "PENDING": "⏳ 待开奖",
+                "WIN": "✅ 全赢",
+                "HALF_WIN": "🟢 赢半",
+                "PUSH": "⚪ 走水",
+                "HALF_LOSS": "🟠 输半",
+                "LOSS": "❌ 全输",
+                "VOID": "➖ 作废",
+            }
+            disp_ldg = pd.DataFrame(
+                {
+                    "单号": ldg_df["bet_id"],
+                    "状态": ldg_df["status"].map(lambda s: status_badge.get(str(s), str(s))),
+                    "开球时间": ldg_df["kickoff_time"].str.slice(5, 16).str.replace("T", " "),
+                    "赛事": ldg_df["competition"],
+                    "对阵": ldg_df["home_team"] + " vs " + ldg_df["away_team"],
+                    "完场(半场)": ldg_df.apply(
+                        lambda r: f"{r['final_score']} ({r['ht_score']})"
+                        if pd.notna(r["final_score"]) and pd.notna(r["ht_score"])
+                        else (str(r["final_score"]) if pd.notna(r["final_score"]) else "-"),
+                        axis=1,
+                    ),
+                    "市场": ldg_df["market"].str.upper(),
+                    "买点方向": ldg_df["selection_label"],
+                    "模型公平赔率": ldg_df["fair_odds"].map("{:.2f}".format),
+                    "入手赔率": ldg_df["taken_odds"].map("{:.2f}".format),
+                    "下单EV": (ldg_df["ev_at_placement"] * 100.0).map("{:+.1f}%".format),
+                    "临场收盘赔率": ldg_df["closing_odds"].map(lambda v: f"{v:.2f}" if pd.notna(v) else "-"),
+                    "CLV%": ldg_df["clv_pct"].map(lambda v: f"{v:+.2f}%" if pd.notna(v) else "-"),
+                    "注额": ldg_df["stake"].map("{:.0f}".format),
+                    "净盈亏": ldg_df["pnl"].map(lambda v: f"{v:+.1f}" if pd.notna(v) else "-"),
+                    "备注": ldg_df["notes"].fillna(""),
+                }
+            )
+            with st.container(border=True):
+                st.dataframe(disp_ldg, width="stretch", hide_index=True, alt="实盘追踪账本明细全表", key="tab_ledger_main_table")
+
+            with st.expander("手动补录临场收盘赔率算 CLV / 删除测试注单", expanded=False):
+                m_c1, m_c2, m_c3, m_c4 = st.columns([1.2, 1.0, 1.0, 1.0], vertical_alignment="bottom")
+                id_options = [int(x) for x in ldg_df["bet_id"].tolist()]
+                with m_c1:
+                    sel_bid = st.selectbox("选择注单号 (#ID)", options=id_options, key="ldg_edit_id")
+                with m_c2:
+                    man_close = st.number_input("临场收盘十进制赔率", min_value=1.01, value=1.90, step=0.02, format="%.2f", key="ldg_man_close")
+                with m_c3:
+                    if st.button("更新该单收盘赔率与 CLV%", width="stretch"):
+                        ledger_ui.update_closing_odds(sel_bid, float(man_close))
+                        st.rerun()
+                with m_c4:
+                    if st.button(":material/delete: 删除该笔注单", width="stretch"):
+                        ledger_ui.delete_bet(sel_bid)
+                        st.rerun()
+
+# ==================== Tab 5: 批量盘口导入扫描 ====================
+with tab_batch:
+    st.subheader("自定义批量盘口导入扫描器（支持外围初终盘亚盘与大小球 CSV）")
+    t0 = bundle["teams"][0]
+    t1 = bundle["teams"][min(1, len(bundle["teams"]) - 1)]
+    t2 = bundle["teams"][min(2, len(bundle["teams"]) - 1)]
+    t3 = bundle["teams"][min(3, len(bundle["teams"]) - 1)]
+    sample_csv = (
+        "home_team,away_team,open_h,open_d,open_a,live_h,live_d,live_a,open_ah_line,live_ah_line,ah_h,ah_a,ou_line,ou_over,ou_under\n"
+        f"{t0},{t1},1.80,3.80,4.50,1.85,3.75,4.30,-0.75,-0.75,2.02,1.88,2.75,1.95,1.95\n"
+        f"{t2},{t3},2.20,3.50,3.30,2.45,3.40,2.95,-0.25,0.25,1.85,2.05,2.50,1.92,1.98\n"
+    )
+    st.download_button("下载批量导入 CSV 标准模板", data=sample_csv.encode("utf-8-sig"), file_name="matchday_template.csv", mime="text/csv")
+    uploaded = st.file_uploader("上传今日外围/必发待赛 CSV（未上传时默认演示上方样例）", type=["csv"])
+
+    df_in = pd.read_csv(uploaded) if uploaded is not None else pd.read_csv(io.StringIO(sample_csv))
+    if st.button("执行批量精算定价与异动扫描", type="primary"):
+        batch_rows = []
+        for _, r in df_in.iterrows():
+            try:
+                out = service.price_match(
+                    league=league_code,
+                    home_team=str(r["home_team"]),
+                    away_team=str(r["away_team"]),
+                    open_1x2=(float(r["open_h"]), float(r["open_d"]), float(r["open_a"])),
+                    live_1x2=(float(r["live_h"]), float(r["live_d"]), float(r["live_a"])),
+                    open_ah_line=float(r["open_ah_line"]),
+                    live_ah_line=float(r["live_ah_line"]),
+                    live_ah_odds=(float(r["ah_h"]), float(r["ah_a"])),
+                    live_ou_line=float(r["ou_line"]),
+                    live_ou_odds=(float(r["ou_over"]), float(r["ou_under"])),
+                    devig_method=devig_method,  # type: ignore[arg-type]
+                    kelly_fraction=kelly_frac,
+                    bankroll=bankroll,
+                )
+                bo = out.best_opportunity or {}
+                top2_scores = " / ".join(f"{s['score']}({float(s['prob'])*100:.1f}%)" for s in out.top5_scores[:2])
+                batch_rows.append(
+                    {
+                        "对阵": f"{out.home_team} vs {out.away_team}",
+                        "期望进球": f"{out.lambda_home:.2f}-{out.lambda_away:.2f}",
+                        "公平欧赔 (1/X/2)": f"{out.fair_odds_1x2[0]:.2f}/{out.fair_odds_1x2[1]:.2f}/{out.fair_odds_1x2[2]:.2f}",
+                        "最优价值方向": bo.get("方向", "-"),
+                        "市场赔率": bo.get("当前市场赔率", 0.0),
+                        "最高 EV": f"{bo.get('预期收益率 EV', 0.0)*100:+.2f}%",
+                        "建议注额": bo.get("建议注额", 0.0),
+                        "风控评级": out.anomaly_report.rating,
+                        "异动预警": "；".join(out.anomaly_report.warnings) if out.anomaly_report.warnings else "正常",
+                        "Top-2 波胆": top2_scores,
+                    }
+                )
+            except Exception as exc:
+                batch_rows.append({"对阵": f"{r.get('home_team')} vs {r.get('away_team')}", "异动预警": f"解析失败: {exc}"})
+        st.dataframe(pd.DataFrame(batch_rows), width="stretch", hide_index=True, alt="批量盘口扫描结果表")
+
+# ==================== Tab 4: 球队实力榜 ====================
+with tab_rank:
+    st.subheader(f"{SUPPORTED_LEAGUES[league_code]} — 攻防实力与终结运气回归榜")
+    comp_filter_opts = ["全部赛事"] + list((bundle.get("competitions_map") or {}).keys())
+    chosen_comp = st.selectbox("按子赛事筛选榜单（如：欧冠 / 亚冠精英 / 日职 / 韩职 / 巴甲 / 英超）", options=comp_filter_opts)
+    rank_df = service.get_power_rankings(league_code, competition_filter=chosen_comp)
+    st.dataframe(rank_df, width="stretch", alt="球队攻防实力排行榜")
+
+# ==================== Tab 5: 历史回测审计 ====================
+with tab_audit:
+    st.subheader("Walk-Forward 零穿越历史回测档案（英超 5 赛季 vs Pinnacle）")
+    reports_root = ENGINE_ROOT / "data" / "reports"
+    for phase_key, title in [
+        ("phase3", "Phase 3：混合 NPxG + Elo + LightGBM 残差校准报告"),
+        ("phase2", "Phase 2：全盘口衍生定价（含四分之一亚盘）与 CLV 实战报告"),
+        ("phase1", "Phase 1：纯比分 Time-Decayed Dixon-Coles 基准报告"),
+    ]:
+        md_file = reports_root / phase_key / f"{phase_key}_report.md"
+        if md_file.exists():
+            with st.expander(title, expanded=(phase_key == "phase3")):
+                st.markdown(md_file.read_text(encoding="utf-8"))
+                for img in sorted((reports_root / phase_key).glob("*.png")):
+                    st.image(str(img), width="stretch", alt=title)

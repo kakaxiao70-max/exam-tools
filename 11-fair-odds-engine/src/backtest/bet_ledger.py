@@ -1,0 +1,502 @@
+"""实盘/模拟关注单自动账本、跨库赛果自动批改（含 0.25/0.75 半输半赢与半全场）及收盘线 CLV 审计引擎。
+
+核心能力：
+1. **防重一键记账 (`record_bet` / `record_batch_opportunities`)**：
+   在『今日焦点大厅』或『单场深度看盘器』一键锁存赛前模型概率、无水公平赔率、入手市场赔率、盘口线与凯利注额；
+2. **全市场五态精确结算 (`settle_single_bet` / `auto_settle_pending_bets`)**：
+   完整支持 `1X2 胜平负`、`亚盘 AH`（含 `±0.25 / ±0.75` 赢半/输半与整数走水）、`大小球 OU`、`竞彩让球 HHAD`、`半全场 HAFU (9项)`，
+   并支持中英文跨库比分匹配（即使在 `E0` 记单、只点了 `GLOBAL_CLUB` 实时同步也能自动批改红黑！）；
+3. **机构核心指标 CLV 审计 (`update_closing_odds_from_caches` / `get_ledger_summary`)**：
+   自动抓取临近开球的最新 Pinnacle / 归档收盘赔率，计算每一单的 **CLV% (`taken_odds / closing_odds - 1`)**、
+   累计净盈亏曲线、ROI 收益率及分赛事/分玩法归因报表。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+import json
+from pathlib import Path
+import sqlite3
+from typing import Any
+
+import pandas as pd
+
+from ..data.understat_xg import SPORTTERY_CN_TO_FD_EN
+from ..pricing.asian_handicap import settle_asian_handicap, settle_totals
+
+LEDGER_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS bet_ledger (
+    bet_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    match_key TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    kickoff_time TEXT NOT NULL,
+    league_pool TEXT NOT NULL,
+    competition TEXT NOT NULL,
+    home_team TEXT NOT NULL,
+    away_team TEXT NOT NULL,
+    market TEXT NOT NULL,
+    selection_code TEXT NOT NULL,
+    selection_label TEXT NOT NULL,
+    line REAL,
+    model_prob REAL NOT NULL,
+    fair_odds REAL NOT NULL,
+    taken_odds REAL NOT NULL,
+    ev_at_placement REAL NOT NULL,
+    closing_odds REAL,
+    clv_pct REAL,
+    stake REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'PENDING',
+    pnl REAL,
+    final_score TEXT,
+    ht_score TEXT,
+    settled_at TEXT,
+    notes TEXT DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_bet_ledger_status ON bet_ledger(status);
+CREATE INDEX IF NOT EXISTS idx_bet_ledger_kickoff ON bet_ledger(kickoff_time);
+"""
+
+FD_EN_TO_SPORTTERY_CN: dict[str, str] = {en: cn for cn, en in reversed(list(SPORTTERY_CN_TO_FD_EN.items()))}
+
+
+@dataclass
+class LedgerSummary:
+    """实盘账本核心统计指标汇总。"""
+
+    total_bets: int
+    settled_bets: int
+    pending_bets: int
+    win_count: float       # 全赢计 1.0，赢半计 0.5
+    loss_count: float      # 全输计 1.0，输半计 0.5
+    push_count: int
+    hit_rate_pct: float
+    total_staked: float
+    settled_staked: float
+    net_pnl: float
+    roi_pct: float
+    avg_ev_pct: float
+    clv_tracked_count: int
+    avg_clv_pct: float
+    positive_clv_rate_pct: float
+
+
+def _parse_line_value(raw_line: Any) -> float | None:
+    if raw_line is None:
+        return None
+    s = str(raw_line).strip()
+    if not s or s == "-":
+        return None
+    try:
+        return float(s.replace("+", ""))
+    except ValueError:
+        return None
+
+
+def build_bet_match_key(
+    kickoff_time: datetime,
+    home_team: str,
+    away_team: str,
+    market: str,
+    selection_code: str,
+    line: float | None,
+) -> str:
+    d_str = kickoff_time.strftime("%Y-%m-%d")
+    ln_str = "none" if line is None else f"{float(line):.2f}"
+    return f"{d_str}::{home_team.strip()}::{away_team.strip()}::{market.lower()}::{selection_code}::{ln_str}"
+
+
+def settle_single_bet(
+    market: str,
+    selection_code: str,
+    line: float | None,
+    taken_odds: float,
+    stake: float,
+    home_goals: int,
+    away_goals: int,
+    ht_home_goals: int | None = None,
+    ht_away_goals: int | None = None,
+) -> tuple[float, str] | None:
+    """对单笔订单按完场（及半场）比分做精确五态结算。若半全场缺少半场比分则返回 `None` 保持待定。"""
+    mkt = (market or "").strip().lower()
+    code = (selection_code or "").strip()
+    hg, ag = int(home_goals), int(away_goals)
+    odds = float(taken_odds)
+    st = float(stake)
+
+    if odds <= 1.0 or st <= 0.0:
+        return 0.0, "VOID"
+
+    if mkt == "1x2":
+        actual = "H" if hg > ag else ("D" if hg == ag else "A")
+        if code.upper() == actual:
+            return round(st * (odds - 1.0), 2), "WIN"
+        return round(-st, 2), "LOSS"
+
+    if mkt == "hhad":
+        if line is None:
+            return None
+        adj_diff = (hg + float(line)) - ag
+        actual_hh = "HH" if adj_diff > 1e-9 else ("HD" if abs(adj_diff) <= 1e-9 else "HA")
+        if code.upper() == actual_hh:
+            return round(st * (odds - 1.0), 2), "WIN"
+        return round(-st, 2), "LOSS"
+
+    if mkt == "ah":
+        if line is None:
+            return None
+        side = "home" if code.lower() == "home" else "away"
+        # 账本中 line 存的是所选方向自身的让球值（如主 -0.75 存 -0.75；客 +0.75 存 +0.75）
+        # settle_asian_handicap 统一接收主队视角让球线 home_line
+        home_line = float(line) if side == "home" else -float(line)
+        pnl, label = settle_asian_handicap(hg, ag, home_line, side, odds, stake=st)
+        return round(pnl, 2), label
+
+    if mkt == "ou":
+        if line is None:
+            return None
+        side_ou = "over" if code.lower() == "over" else "under"
+        pnl, label = settle_totals(hg, ag, float(line), side_ou, odds, stake=st)
+        return round(pnl, 2), label
+
+    if mkt == "hafu":
+        if ht_home_goals is None or ht_away_goals is None:
+            return None
+        ht_h, ht_a = int(ht_home_goals), int(ht_away_goals)
+        ht_c = "h" if ht_h > ht_a else ("d" if ht_h == ht_a else "a")
+        ft_c = "h" if hg > ag else ("d" if hg == ag else "a")
+        if code.lower() == f"{ht_c}{ft_c}":
+            return round(st * (odds - 1.0), 2), "WIN"
+        return round(-st, 2), "LOSS"
+
+    return None
+
+
+class BetLedgerStore:
+    """SQLite 实盘账本持久化与 CLV 审计仓储。"""
+
+    def __init__(self, db_path: str | Path):
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(str(self.db_path))
+        self._conn.row_factory = sqlite3.Row
+        self._conn.executescript(LEDGER_SCHEMA_SQL)
+        self._conn.commit()
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def __enter__(self) -> "BetLedgerStore":
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.close()
+
+    def record_bet(
+        self,
+        kickoff_time: datetime,
+        league_pool: str,
+        competition: str,
+        home_team: str,
+        away_team: str,
+        market: str,
+        selection_code: str,
+        selection_label: str,
+        line: float | str | None,
+        model_prob: float,
+        fair_odds: float,
+        taken_odds: float,
+        stake: float,
+        notes: str = "",
+        overwrite_if_pending: bool = True,
+    ) -> int:
+        """记录单笔实盘/模拟注单，返回 `bet_id`。同场同玩法同盘口若仍未结算则平滑更新赔率与注额。"""
+        ln_val = _parse_line_value(line)
+        m_key = build_bet_match_key(kickoff_time, home_team, away_team, market, selection_code, ln_val)
+        now_str = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+        ko_str = kickoff_time.replace(tzinfo=None).strftime("%Y-%m-%dT%H:%M:%S")
+        ev_val = float(model_prob) * float(taken_odds) - 1.0
+        eff_stake = max(10.0, round(float(stake), 1)) if float(stake) > 0 else 100.0
+
+        existing = self._conn.execute(
+            "SELECT bet_id, status FROM bet_ledger WHERE match_key = ?",
+            (m_key,),
+        ).fetchone()
+
+        if existing is not None:
+            if overwrite_if_pending and existing["status"] == "PENDING":
+                self._conn.execute(
+                    """
+                    UPDATE bet_ledger
+                    SET model_prob = ?, fair_odds = ?, taken_odds = ?, ev_at_placement = ?,
+                        stake = ?, notes = COALESCE(NULLIF(?, ''), notes)
+                    WHERE bet_id = ?
+                    """,
+                    (
+                        round(float(model_prob), 4),
+                        round(float(fair_odds), 3),
+                        round(float(taken_odds), 3),
+                        round(ev_val, 4),
+                        eff_stake,
+                        notes,
+                        int(existing["bet_id"]),
+                    ),
+                )
+                self._conn.commit()
+            return int(existing["bet_id"])
+
+        cur = self._conn.execute(
+            """
+            INSERT INTO bet_ledger (
+                match_key, created_at, kickoff_time, league_pool, competition,
+                home_team, away_team, market, selection_code, selection_label, line,
+                model_prob, fair_odds, taken_odds, ev_at_placement, stake, status, notes
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'PENDING',?)
+            """,
+            (
+                m_key,
+                now_str,
+                ko_str,
+                league_pool,
+                competition,
+                home_team.strip(),
+                away_team.strip(),
+                market.lower(),
+                selection_code,
+                selection_label,
+                ln_val,
+                round(float(model_prob), 4),
+                round(float(fair_odds), 3),
+                round(float(taken_odds), 3),
+                round(ev_val, 4),
+                eff_stake,
+                notes,
+            ),
+        )
+        self._conn.commit()
+        return int(cur.lastrowid or 0)
+
+    def update_closing_odds(self, bet_id: int, closing_odds: float) -> None:
+        """更新指定注单的临场收盘赔率并重算 CLV% (`taken_odds / closing_odds - 1`)。"""
+        if closing_odds <= 1.0:
+            return
+        row = self._conn.execute("SELECT taken_odds FROM bet_ledger WHERE bet_id = ?", (bet_id,)).fetchone()
+        if row is None:
+            return
+        taken = float(row["taken_odds"])
+        clv_pct = round((taken / float(closing_odds) - 1.0) * 100.0, 2)
+        self._conn.execute(
+            "UPDATE bet_ledger SET closing_odds = ?, clv_pct = ? WHERE bet_id = ?",
+            (round(float(closing_odds), 3), clv_pct, bet_id),
+        )
+        self._conn.commit()
+
+    def delete_bet(self, bet_id: int) -> None:
+        self._conn.execute("DELETE FROM bet_ledger WHERE bet_id = ?", (int(bet_id),))
+        self._conn.commit()
+
+    def auto_settle_pending_bets(self) -> dict[str, int]:
+        """扫描所有 `PENDING` 待结算注单，跨库（含中英双语队名自动桥接）匹配完场比分并自动批改红黑！"""
+        pendings = self._conn.execute("SELECT * FROM bet_ledger WHERE status = 'PENDING'").fetchall()
+        if not pendings:
+            return {"checked": 0, "settled": 0}
+
+        # 读取近 60 天内或最早待结单前 3 天起的全部完场比赛
+        min_ko = min(datetime.fromisoformat(r["kickoff_time"]) for r in pendings)
+        cutoff_str = (min_ko.date().isoformat())[:8] + "01"
+        fin_rows = self._conn.execute(
+            """
+            SELECT kickoff_time, home_team, away_team, home_goals, away_goals,
+                   ht_home_goals, ht_away_goals, market_close_odds
+            FROM matches
+            WHERE kickoff_time >= ?
+              AND home_goals IS NOT NULL AND away_goals IS NOT NULL
+            """,
+            (cutoff_str,),
+        ).fetchall()
+
+        # 建立多别名索引 {(team_h, team_a): [(date, hg, ag, hth, hta, mc), ...]}
+        match_idx: dict[tuple[str, str], list[tuple[Any, ...]]] = {}
+        for fr in fin_rows:
+            dt = datetime.fromisoformat(fr["kickoff_time"]).date()
+            h_raw = str(fr["home_team"]).strip()
+            a_raw = str(fr["away_team"]).strip()
+            mc = json.loads(fr["market_close_odds"] or "{}")
+            pack = (
+                dt,
+                int(fr["home_goals"]),
+                int(fr["away_goals"]),
+                fr["ht_home_goals"],
+                fr["ht_away_goals"],
+                mc,
+            )
+            h_variants = {h_raw}
+            a_variants = {a_raw}
+            if h_raw in SPORTTERY_CN_TO_FD_EN:
+                h_variants.add(SPORTTERY_CN_TO_FD_EN[h_raw])
+            if h_raw in FD_EN_TO_SPORTTERY_CN:
+                h_variants.add(FD_EN_TO_SPORTTERY_CN[h_raw])
+            if a_raw in SPORTTERY_CN_TO_FD_EN:
+                a_variants.add(SPORTTERY_CN_TO_FD_EN[a_raw])
+            if a_raw in FD_EN_TO_SPORTTERY_CN:
+                a_variants.add(FD_EN_TO_SPORTTERY_CN[a_raw])
+
+            for hv in h_variants:
+                for av in a_variants:
+                    match_idx.setdefault((hv, av), []).append(pack)
+
+        settled_cnt = 0
+        now_str = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+
+        for b in pendings:
+            b_date = datetime.fromisoformat(b["kickoff_time"]).date()
+            cands = match_idx.get((str(b["home_team"]).strip(), str(b["away_team"]).strip()), [])
+            hit = next((c for c in cands if abs((b_date - c[0]).days) <= 2), None)
+            if hit is None:
+                continue
+
+            _, hg, ag, hth, hta, mc = hit
+            res = settle_single_bet(
+                market=b["market"],
+                selection_code=b["selection_code"],
+                line=b["line"],
+                taken_odds=float(b["taken_odds"]),
+                stake=float(b["stake"]),
+                home_goals=hg,
+                away_goals=ag,
+                ht_home_goals=hth,
+                ht_away_goals=hta,
+            )
+            if res is None:
+                continue
+
+            pnl, status_str = res
+            close_o = b["closing_odds"]
+            clv_p = b["clv_pct"]
+
+            # 若该完场比赛自带 Pinnacle / 体彩收盘欧赔且账本尚未填入收盘线，自动补齐 1X2 收盘 CLV！
+            if close_o is None and b["market"] == "1x2":
+                pin_1x2 = mc.get("pinnacle_1x2") or mc.get("sporttery_1x2")
+                if isinstance(pin_1x2, dict):
+                    key_map = {"H": "h", "D": "d", "A": "a"}
+                    co_cand = pin_1x2.get(key_map.get(str(b["selection_code"]).upper(), ""))
+                    if co_cand and float(co_cand) > 1.0:
+                        close_o = round(float(co_cand), 3)
+                        clv_p = round((float(b["taken_odds"]) / close_o - 1.0) * 100.0, 2)
+
+            ft_str = f"{hg}:{ag}"
+            ht_str = f"{hth}:{hta}" if (hth is not None and hta is not None) else None
+            self._conn.execute(
+                """
+                UPDATE bet_ledger
+                SET status = ?, pnl = ?, final_score = ?, ht_score = ?,
+                    closing_odds = ?, clv_pct = ?, settled_at = ?
+                WHERE bet_id = ?
+                """,
+                (status_str, pnl, ft_str, ht_str, close_o, clv_p, now_str, int(b["bet_id"])),
+            )
+            settled_cnt += 1
+
+        if settled_cnt > 0:
+            self._conn.commit()
+        return {"checked": len(pendings), "settled": settled_cnt}
+
+    def refresh_closing_odds_from_live_cache(self, data_dir: str | Path) -> int:
+        """利用本地缓存的最新 Pinnacle 盘口 (`the_odds_api_cache.json`) 自动刷新待赛及近期注单的临场收盘赔率与 CLV%。"""
+        from ..data.odds_autofill import TheOddsAPIClient
+
+        rows = self._conn.execute(
+            "SELECT bet_id, home_team, away_team, market, selection_code, line, taken_odds "
+            "FROM bet_ledger ORDER BY kickoff_time DESC LIMIT 120"
+        ).fetchall()
+        if not rows:
+            return 0
+
+        client = TheOddsAPIClient(data_dir=data_dir)
+        updated = 0
+        for r in rows:
+            bundle = client.lookup_cached_only(r["home_team"], r["away_team"])
+            if bundle is None or not bundle.has_any:
+                continue
+            mkt = str(r["market"]).lower()
+            code = str(r["selection_code"])
+            ln = r["line"]
+            co: float | None = None
+
+            if mkt == "1x2" and bundle.live_1x2:
+                idx = {"H": 0, "D": 1, "A": 2}.get(code.upper())
+                if idx is not None:
+                    co = bundle.live_1x2[idx]
+            elif mkt == "ah" and bundle.live_ah_line is not None and bundle.live_ah_odds and ln is not None:
+                # 仅当收盘亚盘线与下注亚盘线一致时才可直接计算同盘口水位 CLV
+                side_ln = bundle.live_ah_line if code.lower() == "home" else -bundle.live_ah_line
+                if abs(float(ln) - float(side_ln)) < 1e-6:
+                    co = bundle.live_ah_odds[0 if code.lower() == "home" else 1]
+            elif mkt == "ou" and bundle.live_ou_line is not None and bundle.live_ou_odds and ln is not None:
+                if abs(float(ln) - float(bundle.live_ou_line)) < 1e-6:
+                    co = bundle.live_ou_odds[0 if code.lower() == "over" else 1]
+
+            if co is not None and co > 1.0:
+                clv_pct = round((float(r["taken_odds"]) / float(co) - 1.0) * 100.0, 2)
+                self._conn.execute(
+                    "UPDATE bet_ledger SET closing_odds = ?, clv_pct = ? WHERE bet_id = ?",
+                    (round(float(co), 3), clv_pct, int(r["bet_id"])),
+                )
+                updated += 1
+
+        if updated > 0:
+            self._conn.commit()
+        return updated
+
+    def list_dataframe(self) -> pd.DataFrame:
+        rows = self._conn.execute("SELECT * FROM bet_ledger ORDER BY kickoff_time DESC, bet_id DESC").fetchall()
+        if not rows:
+            return pd.DataFrame()
+        return pd.DataFrame([dict(r) for r in rows])
+
+    def get_summary(self) -> LedgerSummary:
+        df = self.list_dataframe()
+        if df.empty:
+            return LedgerSummary(0, 0, 0, 0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0)
+
+        total_bets = len(df)
+        pending_df = df[df["status"] == "PENDING"]
+        settled_df = df[df["status"].isin(["WIN", "HALF_WIN", "PUSH", "HALF_LOSS", "LOSS"])]
+        settled_bets = len(settled_df)
+        pending_bets = len(pending_df)
+
+        win_c = float((settled_df["status"] == "WIN").sum() + 0.5 * (settled_df["status"] == "HALF_WIN").sum())
+        loss_c = float((settled_df["status"] == "LOSS").sum() + 0.5 * (settled_df["status"] == "HALF_LOSS").sum())
+        push_c = int((settled_df["status"] == "PUSH").sum())
+        denom_wl = win_c + loss_c
+        hit_rate = (win_c / denom_wl * 100.0) if denom_wl > 0 else 0.0
+
+        tot_staked = float(df["stake"].sum())
+        set_staked = float(settled_df["stake"].sum()) if settled_bets > 0 else 0.0
+        net_pnl = float(settled_df["pnl"].fillna(0.0).sum()) if settled_bets > 0 else 0.0
+        roi = (net_pnl / set_staked * 100.0) if set_staked > 0 else 0.0
+        avg_ev = float(df["ev_at_placement"].mean() * 100.0)
+
+        clv_valid = df[df["clv_pct"].notna()]
+        clv_n = len(clv_valid)
+        avg_clv = float(clv_valid["clv_pct"].mean()) if clv_n > 0 else 0.0
+        pos_clv_rate = float((clv_valid["clv_pct"] > 0).mean() * 100.0) if clv_n > 0 else 0.0
+
+        return LedgerSummary(
+            total_bets=total_bets,
+            settled_bets=settled_bets,
+            pending_bets=pending_bets,
+            win_count=win_c,
+            loss_count=loss_c,
+            push_count=push_c,
+            hit_rate_pct=round(hit_rate, 1),
+            total_staked=round(tot_staked, 1),
+            settled_staked=round(set_staked, 1),
+            net_pnl=round(net_pnl, 2),
+            roi_pct=round(roi, 2),
+            avg_ev_pct=round(avg_ev, 2),
+            clv_tracked_count=clv_n,
+            avg_clv_pct=round(avg_clv, 2),
+            positive_clv_rate_pct=round(pos_clv_rate, 1),
+        )

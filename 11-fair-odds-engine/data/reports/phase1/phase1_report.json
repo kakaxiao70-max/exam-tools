@@ -1,0 +1,156 @@
+{
+  "total_matches_in_db": 1900,
+  "warmup_matches": 380,
+  "evaluated_matches": 1350,
+  "best_xi": 0.0045,
+  "home_adv_final": 1.2085,
+  "rho_final": -0.1277,
+  "model_metrics": {
+    "rps": 0.20038,
+    "logloss": 0.97517,
+    "brier": 0.57966,
+    "accuracy": 0.5356
+  },
+  "pinnacle_open_metrics": {
+    "rps": 0.19419,
+    "logloss": 0.95424,
+    "brier": 0.56634,
+    "accuracy": 0.5563
+  },
+  "pinnacle_close_metrics": {
+    "rps": 0.19251,
+    "logloss": 0.94926,
+    "brier": 0.56245,
+    "accuracy": 0.5578
+  },
+  "similarity_vs_open": {
+    "pearson_r_all": 0.93245,
+    "pearson_r_home": 0.91737,
+    "pearson_r_draw": 0.78221,
+    "pearson_r_away": 0.91783,
+    "mae_all": 0.04884,
+    "mae_home": 0.06271,
+    "mae_draw": 0.02692,
+    "mae_away": 0.05688,
+    "rmse_all": 0.06696
+  },
+  "similarity_vs_close": {
+    "pearson_r_all": 0.92423,
+    "pearson_r_home": 0.90895,
+    "pearson_r_draw": 0.76935,
+    "pearson_r_away": 0.90716,
+    "mae_all": 0.05195,
+    "mae_home": 0.06602,
+    "mae_draw": 0.02883,
+    "mae_away": 0.06099,
+    "rmse_all": 0.07095
+  },
+  "by_season": {
+    "2223": {
+      "matches": 380,
+      "model_rps": 0.20875,
+      "pin_open_rps": 0.19924,
+      "pin_close_rps": 0.19745,
+      "model_logloss": 0.99973,
+      "pin_open_logloss": 0.96614,
+      "pin_close_logloss": 0.962,
+      "pearson_vs_open": 0.9268,
+      "mae_vs_open": 0.0512
+    },
+    "2324": {
+      "matches": 380,
+      "model_rps": 0.1915,
+      "pin_open_rps": 0.18326,
+      "pin_close_rps": 0.18017,
+      "model_logloss": 0.93662,
+      "pin_open_logloss": 0.90729,
+      "pin_close_logloss": 0.89841,
+      "pearson_vs_open": 0.9446,
+      "mae_vs_open": 0.0495
+    },
+    "2425": {
+      "matches": 380,
+      "model_rps": 0.19993,
+      "pin_open_rps": 0.19739,
+      "pin_close_rps": 0.19615,
+      "model_logloss": 0.97538,
+      "pin_open_logloss": 0.97051,
+      "pin_close_logloss": 0.96656,
+      "pearson_vs_open": 0.9434,
+      "mae_vs_open": 0.0451
+    },
+    "2526": {
+      "matches": 210,
+      "model_rps": 0.20208,
+      "pin_open_rps": 0.19905,
+      "pin_close_rps": 0.19929,
+      "model_logloss": 1.00012,
+      "pin_open_logloss": 0.98825,
+      "pin_close_logloss": 0.98692,
+      "pearson_vs_open": 0.8925,
+      "mae_vs_open": 0.0503
+    }
+  },
+  "top_teams_final": [
+    {
+      "team": "Arsenal",
+      "attack": 1.474,
+      "defense_weakness": 0.491,
+      "matches": 190
+    },
+    {
+      "team": "Manchester City",
+      "attack": 1.626,
+      "defense_weakness": 0.616,
+      "matches": 190
+    },
+    {
+      "team": "Manchester United",
+      "attack": 1.423,
+      "defense_weakness": 0.829,
+      "matches": 190
+    },
+    {
+      "team": "Liverpool",
+      "attack": 1.465,
+      "defense_weakness": 0.896,
+      "matches": 190
+    },
+    {
+      "team": "Bournemouth",
+      "attack": 1.258,
+      "defense_weakness": 0.841,
+      "matches": 152
+    },
+    {
+      "team": "Aston Villa",
+      "attack": 1.273,
+      "defense_weakness": 0.877,
+      "matches": 190
+    },
+    {
+      "team": "Nottingham Forest",
+      "attack": 1.17,
+      "defense_weakness": 0.825,
+      "matches": 152
+    },
+    {
+      "team": "Brighton",
+      "attack": 1.147,
+      "defense_weakness": 0.818,
+      "matches": 190
+    },
+    {
+      "team": "Brentford",
+      "attack": 1.225,
+      "defense_weakness": 0.89,
+      "matches": 190
+    },
+    {
+      "team": "Newcastle",
+      "attack": 1.253,
+      "defense_weakness": 0.939,
+      "matches": 190
+    }
+  ]
+}

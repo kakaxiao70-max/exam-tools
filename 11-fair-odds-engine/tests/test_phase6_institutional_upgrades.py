@@ -1,0 +1,252 @@
+"""Phase 6 机构级四项核心升级集成测试：
+1. 跨库双语真实射门质量 NPxG 映射与 Understat 解析器 (`understat_xg.py`)；
+2. 全球俱乐部池外协杯赛先验校准、l2_reg=0.45 与万场 LightGBM 联合校准 (`sporttery_realtime.py` / `engine_service.py`)；
+3. 首发阵容 / 核心伤停与杯赛轮换定量 λ 折算器 (`lineup_adjuster.py`)；
+4. 实盘账本五态结算（含 ±0.25/±0.75 半赢半输、半全场 HAFU、跨语种自动对账与 CLV%）及 7 页签 Streamlit 无头渲染 (`bet_ledger.py` / `app.py`)。
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from pathlib import Path
+
+from src.backtest.bet_ledger import BetLedgerStore, settle_single_bet
+from src.data.schema import MatchRecord
+from src.data.sporttery_realtime import compute_team_tier_priors
+from src.data.storage import FairOddsStore
+from src.data.understat_xg import UnderstatXGClient, enrich_global_club_from_local_pools
+from src.engine_service import FairOddsPricingService
+from src.models.lineup_adjuster import (
+    MatchLineupAdjustmentInput,
+    TeamLineupImpact,
+    apply_lineup_adjustment,
+    infer_lineup_from_intel_text,
+)
+
+ENGINE_ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_cross_pool_bilingual_xg_and_understat_parser(tmp_path: Path) -> None:
+    """验证跨库双语射门 NPxG + Pinnacle 收盘赔率严格按日期(±2d)+比分100%一致注入，且 Understat 解析零网络依赖。"""
+    db_file = tmp_path / "test_xg_bridge.db"
+    e0_rec = MatchRecord(
+        match_id="E0_2526_ARS_MCI",
+        league="E0",
+        season="2526",
+        kickoff_time=datetime(2026, 11, 29, 16, 30),
+        home_team="Arsenal",
+        away_team="Manchester City",
+        home_goals=2,
+        away_goals=2,
+        home_shots=15,
+        away_shots=12,
+        home_sot=6,
+        away_sot=5,
+        home_npxg=2.03,
+        away_npxg=1.68,
+        market_open_odds={},
+        market_close_odds={"pinnacle_1x2": {"h": 2.10, "d": 3.55, "a": 3.65}},
+    )
+    # 北京时间次日凌晨完场的同一场比赛 -> 应成功注入
+    gc_match = MatchRecord(
+        match_id="JC_99001",
+        league="GLOBAL_CLUB",
+        season="2026",
+        kickoff_time=datetime(2026, 11, 30, 0, 30),
+        home_team="阿森纳",
+        away_team="曼彻斯特城",
+        home_goals=2,
+        away_goals=2,
+        market_open_odds={"competition": "英超"},
+        market_close_odds={"competition": "英超"},
+    )
+    # 同队但比分不同（杯赛另一场）-> 绝不可误串注入
+    gc_other_score = MatchRecord(
+        match_id="JC_99002",
+        league="GLOBAL_CLUB",
+        season="2026",
+        kickoff_time=datetime(2026, 11, 30, 12, 0),
+        home_team="阿森纳",
+        away_team="曼彻斯特城",
+        home_goals=1,
+        away_goals=0,
+        market_open_odds={"competition": "英联赛杯"},
+        market_close_odds={"competition": "英联赛杯"},
+    )
+
+    with FairOddsStore(db_file) as store:
+        store.upsert_matches([e0_rec, gc_match, gc_other_score])
+
+    stats = enrich_global_club_from_local_pools(db_file, persist_to_db=True)
+    assert stats["matched_xg"] == 1
+    assert stats["matched_odds"] == 1
+
+    with FairOddsStore(db_file) as store:
+        gc_all = {m.match_id: m for m in store.list_all(league="GLOBAL_CLUB")}
+    assert gc_all["JC_99001"].home_npxg == 2.03
+    assert gc_all["JC_99001"].away_npxg == 1.68
+    assert gc_all["JC_99001"].market_close_odds["pinnacle_1x2"]["h"] == 2.10
+    assert gc_all["JC_99002"].home_npxg is None
+
+    # 验证 Understat 内嵌 hex 转义 JSON 解析
+    mock_html = (
+        r"<script>var datesData = JSON.parse('[{\x22isResult\x22:true,\x22datetime\x22:\x222026-11-29 16:30:00\x22,"
+        r"\x22h\x22:{\x22title\x22:\x22Arsenal\x22},\x22a\x22:{\x22title\x22:\x22Manchester City\x22},"
+        r"\x22xG\x22:{\x22h\x22:\x222.14\x22,\x22a\x22:\x221.52\x22}}]');</script>"
+    )
+    parsed_us = UnderstatXGClient.parse_understat_html_or_json(mock_html)
+    assert len(parsed_us) == 1
+    assert parsed_us[0]["home_team"] == "Arsenal"
+    assert parsed_us[0]["home_npxg"] == 2.14
+
+
+def test_global_club_continental_cup_priors_and_favorite_sharpness() -> None:
+    """验证外协纯杯赛球队不再误继承『欧冠 +0.24』顶级先验，且霍芬海姆 vs 格拉茨风暴公平主胜校准至合理区间。"""
+    sample_matches = [
+        MatchRecord(
+            match_id="M1",
+            league="GLOBAL_CLUB",
+            season="2026",
+            kickoff_time=datetime(2026, 10, 1, 12, 0),
+            home_team="霍芬海姆",
+            away_team="拜仁慕尼黑",
+            home_goals=1,
+            away_goals=2,
+            market_open_odds={"competition": "德甲"},
+            market_close_odds={"competition": "德甲"},
+        ),
+        MatchRecord(
+            match_id="M2",
+            league="GLOBAL_CLUB",
+            season="2026",
+            kickoff_time=datetime(2026, 10, 2, 12, 0),
+            home_team="格拉茨风暴",
+            away_team="库奥皮奥",
+            home_goals=2,
+            away_goals=0,
+            market_open_odds={"competition": "欧冠"},
+            market_close_odds={"competition": "欧冠"},
+        ),
+    ]
+    priors = compute_team_tier_priors(sample_matches)
+    assert priors["霍芬海姆"] > 0.15
+    assert priors["格拉茨风暴"] < 0.0
+    assert priors["库奥皮奥"] < -0.25
+
+    svc = FairOddsPricingService(ENGINE_ROOT / "data")
+    out = svc.price_match("GLOBAL_CLUB", "霍芬海姆", "格拉茨风暴")
+    # 校准前误给 2.02 平手盘，校准后主胜公平赔率显著低于 1.75
+    assert out.fair_odds_1x2[0] < 1.75
+
+
+def test_lineup_adjuster_deterministic_lambda_and_intel_parser() -> None:
+    """验证首发伤停/轮换定量 λ 折算方向与边界，以及中文赛前情报自动提取准确性。"""
+    intel = "赛前快讯：主队阿森纳头号射手因伤缺阵，且三天后分心欧冠确认大幅轮换；客队曼彻斯特城主力门将停赛无缘本战。"
+    parsed = infer_lineup_from_intel_text(intel, "阿森纳", "曼彻斯特城")
+    assert parsed.home.missing_star_attacker is True
+    assert parsed.home.rotation_level == "heavy_b_team"
+    assert parsed.away.missing_core_defender_or_gk is True
+
+    rep = apply_lineup_adjustment(
+        lam_home=1.80,
+        lam_away=1.10,
+        impact=MatchLineupAdjustmentInput(
+            home=TeamLineupImpact(missing_star_attacker=True, rotation_level="heavy_b_team"),
+            away=TeamLineupImpact(),
+        ),
+        home_name="阿森纳",
+        away_name="布伦特福德",
+    )
+    assert rep.is_applied
+    assert rep.adjusted_lambda_home < 1.35
+    assert rep.adjusted_lambda_away > 1.25
+
+    svc = FairOddsPricingService(ENGINE_ROOT / "data")
+    base_out = svc.price_match("E0", "Arsenal", "Brentford")
+    rot_out = svc.price_match(
+        "E0",
+        "Arsenal",
+        "Brentford",
+        lineup_impact=MatchLineupAdjustmentInput(
+            home=TeamLineupImpact(missing_star_attacker=True, rotation_level="heavy_b_team")
+        ),
+    )
+    assert rot_out.lambda_home < base_out.lambda_home
+    assert rot_out.fair_odds_1x2[0] > base_out.fair_odds_1x2[0]
+
+
+def test_bet_ledger_five_state_settlement_and_clv_audit(tmp_path: Path) -> None:
+    """验证实盘账本对 1X2、±0.75 四分之一亚盘赢半/输半、整数走水、半全场 HAFU、跨语种队名匹配与 CLV% 的精确结算。"""
+    # 1. 直接函数级校验亚盘 +0.75 净负 1 球 -> 输半 (-50)，主 -0.75 净胜 1 球 -> 赢半
+    pnl_hl, st_hl = settle_single_bet("ah", "away", +0.75, taken_odds=1.96, stake=100.0, home_goals=2, away_goals=1)  # type: ignore[misc]
+    assert st_hl == "HALF_LOSS" and pnl_hl == -50.0
+
+    pnl_hw, st_hw = settle_single_bet("ah", "home", -0.75, taken_odds=2.00, stake=100.0, home_goals=2, away_goals=1)  # type: ignore[misc]
+    assert st_hw == "HALF_WIN" and pnl_hw == 50.0
+
+    pnl_push, st_push = settle_single_bet("ou", "over", 2.0, taken_odds=1.92, stake=100.0, home_goals=1, away_goals=1)  # type: ignore[misc]
+    assert st_push == "PUSH" and pnl_push == 0.0
+
+    pnl_hf, st_hf = settle_single_bet(
+        "hafu", "dh", None, taken_odds=4.60, stake=100.0, home_goals=2, away_goals=0, ht_home_goals=0, ht_away_goals=0
+    )  # type: ignore[misc]
+    assert st_hf == "WIN" and pnl_hf == 360.0
+
+    # 2. 数据库级跨语种（英文记单 Arsenal vs Chelsea -> 中文完场库 阿森纳 vs 切尔西）自动批改与 CLV 计算
+    db_file = tmp_path / "ledger_test.db"
+    with FairOddsStore(db_file) as m_store:
+        m_store.upsert_matches(
+            [
+                MatchRecord(
+                    match_id="JC_88801",
+                    league="GLOBAL_CLUB",
+                    season="2026",
+                    kickoff_time=datetime(2026, 12, 1, 23, 0),
+                    home_team="阿森纳",
+                    away_team="切尔西",
+                    home_goals=2,
+                    away_goals=0,
+                    ht_home_goals=0,
+                    ht_away_goals=0,
+                    market_open_odds={"competition": "英超"},
+                    market_close_odds={"competition": "英超", "pinnacle_1x2": {"h": 1.80, "d": 3.80, "a": 4.60}},
+                )
+            ]
+        )
+
+    with BetLedgerStore(db_file) as ldg:
+        b1 = ldg.record_bet(
+            kickoff_time=datetime(2026, 12, 1, 20, 0),
+            league_pool="E0",
+            competition="英超",
+            home_team="Arsenal",
+            away_team="Chelsea",
+            market="1x2",
+            selection_code="H",
+            selection_label="主胜 (1)",
+            line="-",
+            model_prob=0.56,
+            fair_odds=1.786,
+            taken_odds=1.98,
+            stake=200.0,
+        )
+        assert b1 > 0
+        res_st = ldg.auto_settle_pending_bets()
+        assert res_st["settled"] == 1
+
+        summary = ldg.get_summary()
+        assert summary.settled_bets == 1
+        assert summary.win_count == 1.0
+        assert summary.net_pnl == 196.0
+        # taken 1.98 vs closing 1.80 -> CLV = +10.0%
+        assert summary.avg_clv_pct == 10.0
+
+
+def test_streamlit_app_7_tabs_headless_smoke() -> None:
+    """验证集成全部 4 项机构级升级与 7 大页签后的 app.py 无头渲染 0 异常。"""
+    from streamlit.testing.v1 import AppTest
+
+    at = AppTest.from_file(str(ENGINE_ROOT / "app.py"), default_timeout=45)
+    at.run()
+    assert not at.exception, f"Streamlit 渲染异常: {at.exception}"
+    assert len(at.tabs) >= 7

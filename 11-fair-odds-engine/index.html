@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="足球精算台" />
+  <title>全球足球公平赔率精算定价系统 · 随身入口舱</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: #0f172a;
+      --card-2: #111c33;
+      --line: #1e293b;
+      --ink: #f1f5f9;
+      --muted: #94a3b8;
+      --emerald: #10b981;
+      --emerald-hover: #059669;
+      --sky: #38bdf8;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(900px 420px at 15% -10%, rgba(16, 185, 129, 0.16), transparent 60%),
+        radial-gradient(800px 380px at 95% 0%, rgba(56, 189, 248, 0.12), transparent 55%),
+        var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+      padding: 24px 16px 60px;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .back {
+      color: var(--muted); text-decoration: none; font-size: 13px;
+      border: 1px solid var(--line); background: rgba(15, 23, 42, 0.8);
+      padding: 7px 14px; border-radius: 999px;
+    }
+    .back:hover { color: #fff; border-color: #334155; }
+    .hero {
+      background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+      padding: 24px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px; font-weight: 700; color: var(--emerald);
+      background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 4px 10px; border-radius: 999px; margin-bottom: 12px;
+    }
+    h1 { margin: 0 0 8px; font-size: 24px; letter-spacing: -0.02em; }
+    .sub { margin: 0; color: var(--muted); font-size: 14px; }
+    .panel {
+      margin-top: 16px; background: var(--card-2); border: 1px solid var(--line);
+      border-radius: 12px; padding: 18px;
+    }
+    .panel h2 { margin: 0 0 8px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 18px; border-radius: 10px; border: 1px solid var(--line);
+      background: #1e293b; color: #fff; font-weight: 700; font-size: 14px;
+      text-decoration: none; cursor: pointer; transition: 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: #475569; }
+    .btn.emerald {
+      background: var(--emerald); border-color: var(--emerald); color: #042f2e;
+      box-shadow: 0 8px 22px rgba(16, 185, 129, 0.28);
+    }
+    .btn.emerald:hover { background: #34d399; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+    input[type="url"] {
+      flex: 1; min-width: 220px; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid #334155; background: #090e1a; color: var(--ink);
+      font-family: Consolas, monospace; font-size: 13px; outline: none;
+    }
+    input[type="url"]:focus { border-color: var(--emerald); }
+    .kv {
+      display: grid; grid-template-columns: 110px 1fr; gap: 6px 12px;
+      font-size: 13px; margin-top: 12px; padding: 12px; border-radius: 10px;
+      background: rgba(7, 11, 20, 0.65); border: 1px solid var(--line);
+    }
+    .kv span { color: var(--muted); }
+    .kv code { color: var(--sky); font-family: Consolas, monospace; word-break: break-all; }
+    .note { color: var(--muted); font-size: 12.5px; margin: 10px 0 0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <a class="back" href="../index.html">← 返回指挥中心</a>
+      <span style="font-size:12px;color:var(--muted)">Dixon-Coles · LightGBM · 亚盘/大小球/滚球精算</span>
+    </div>
+
+    <div class="hero">
+      <div class="pill">⚽ 全球足球公平赔率精算定价系统</div>
+      <h1>云端随身看盘与激活入口</h1>
+      <p class="sub">
+        本系统底层基于 Python + SciPy + LightGBM + SQLite 实时精算引擎构建，代码与历史库已完整推送到你的 GitHub 仓库，通过官方免费的 <strong>Streamlit Community Cloud</strong> 即可在外网手机 / iPad 全功能运行。
+      </p>
+
+      <!-- 已保存云端地址快捷直达 -->
+      <div class="panel" id="savedCloudBox" style="display:none;border-color:rgba(16,185,129,0.45)">
+        <h2>🟢 你的云端看盘工作台已绑定</h2>
+        <p class="note" id="savedUrlText" style="margin-top:2px;color:#6ee7b7;font-family:Consolas,monospace"></p>
+        <div class="row">
+          <a class="btn emerald" id="goCloudBtn" href="#" target="_blank" rel="noopener">🚀 立即打开云端看盘工作台</a>
+          <button class="btn" id="clearUrlBtn" type="button">修改绑定网址</button>
+        </div>
+      </div>
+
+      <!-- 首次一键激活 Streamlit Cloud -->
+      <div class="panel" id="setupCloudBox">
+        <h2>⚡ 首次激活外网永久网址（仅需点 1 次，永久免费）</h2>
+        <p class="note" style="margin-top:0">
+          因为 GitHub Pages 只支持纯静态页面、不能直接执行 Python 实时拉盘与矩阵优化，点击下方绿色按钮会自动把仓库与入口路径填好，用你的 GitHub 账号登录点一下蓝色的 <strong>Deploy!</strong> 即可生成专属公网看盘网址：
+        </p>
+        <div class="kv">
+          <span>GitHub 仓库</span><code>kakaxiao70-max/exam-tools</code>
+          <span>分支 (Branch)</span><code>main</code>
+          <span>主程序路径</span><code>11-fair-odds-engine/app.py</code>
+        </div>
+        <div class="row">
+          <a
+            class="btn emerald"
+            href="https://share.streamlit.io/deploy?repository=kakaxiao70-max/exam-tools&branch=main&mainModule=11-fair-odds-engine/app.py"
+            target="_blank"
+            rel="noopener"
+          >🚀 一键前往 Streamlit Cloud 部署（自动填好参数）</a>
+        </div>
+
+        <hr style="border:0;border-top:1px solid var(--line);margin:16px 0" />
+        <label for="cloudUrlInput" style="font-size:13px;font-weight:700">📌 部署完成后，把生成的 <code>https://xxx.streamlit.app</code> 网址粘贴在下方保存，以后点卡片一键直达：</label>
+        <div class="row">
+          <input type="url" id="cloudUrlInput" placeholder="例如：https://exam-tools-football.streamlit.app" />
+          <button class="btn" id="saveUrlBtn" type="button">保存随身入口</button>
+        </div>
+      </div>
+
+      <!-- 电脑本机直连 -->
+      <div class="panel">
+        <h2>💻 电脑本机运行入口</h2>
+        <p class="note" style="margin-top:0">在电脑本地运行 <code>start_dashboard.bat</code> 时，可直接打开本机极速端口：</p>
+        <div class="row">
+          <a class="btn" href="http://localhost:8501/" target="_blank" rel="noopener">打开本机 http://localhost:8501/</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY = 'exam_football_cloud_url';
+    const savedBox = document.getElementById('savedCloudBox');
+    const setupBox = document.getElementById('setupCloudBox');
+    const urlInput = document.getElementById('cloudUrlInput');
+    const goBtn = document.getElementById('goCloudBtn');
+    const savedText = document.getElementById('savedUrlText');
+
+    function render() {
+      const u = (localStorage.getItem(KEY) || '').trim();
+      if (u) {
+        savedBox.style.display = 'block';
+        setupBox.style.display = 'none';
+        goBtn.href = u;
+        savedText.textContent = u;
+      } else {
+        savedBox.style.display = 'none';
+        setupBox.style.display = 'block';
+      }
+    }
+
+    document.getElementById('saveUrlBtn').addEventListener('click', () => {
+      let val = urlInput.value.trim();
+      if (!val) return alert('请先粘贴你的 .streamlit.app 网址');
+      if (!/^https?:\/\//i.test(val)) val = 'https://' + val;
+      localStorage.setItem(KEY, val);
+      render();
+    });
+
+    document.getElementById('clearUrlBtn').addEventListener('click', () => {
+      urlInput.value = localStorage.getItem(KEY) || '';
+      localStorage.removeItem(KEY);
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
