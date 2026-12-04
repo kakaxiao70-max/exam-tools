@@ -19,6 +19,7 @@ ENGINE_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ENGINE_ROOT))
 
 from src.data.football_data_uk import FootballDataUKLoader  # noqa: E402
+from src.data.schema import bjt_today  # noqa: E402
 from src.data.sporttery_realtime import (  # noqa: E402
     HEADERS_SPORTTERY,
     INTERNATIONAL_LEAGUE_IDS,
@@ -63,7 +64,7 @@ def main() -> int:
     tasks: list[tuple[date, date, int | str]] = []
     intl_start = date(2018, 6, 1)
     club_start = date(2024, 5, 1)
-    today = date.today()
+    today = bjt_today()
 
     # 1) 2018-06 .. 2024-04 国家队两届世界杯周期任务列表
     intl_end = club_start - timedelta(days=1)

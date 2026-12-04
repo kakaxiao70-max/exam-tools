@@ -19,7 +19,7 @@ import time
 from typing import Any
 import requests
 
-from .schema import MatchRecord
+from .schema import MatchRecord, bjt_now_naive, bjt_today
 
 logger = logging.getLogger(__name__)
 
@@ -251,7 +251,7 @@ class SportteryRealtimeCollector:
         include_live_finished: bool = True,
     ) -> list[MatchRecord]:
         """按最大 50 天分片拉取全球完场赛果，并合并即时比分流中刚刚结束的场次（分钟级时效）。"""
-        end_dt = date.today()
+        end_dt = bjt_today()
         start_dt = end_dt - timedelta(days=max(1, days_back))
         by_id: dict[str, MatchRecord] = {}
 
@@ -329,12 +329,12 @@ class SportteryRealtimeCollector:
             if not home or not away:
                 continue
 
-            d_str = row.get("matchDate") or date.today().isoformat()
+            d_str = row.get("matchDate") or bjt_today().isoformat()
             t_str = (row.get("matchTime") or "20:00:00")[:8]
             try:
                 kickoff = datetime.strptime(f"{d_str} {t_str}", "%Y-%m-%d %H:%M:%S")
             except ValueError:
-                kickoff = datetime.now().replace(microsecond=0) + timedelta(hours=2)
+                kickoff = bjt_now_naive().replace(microsecond=0) + timedelta(hours=2)
 
             had = pack.get("had") or {}
             oh, od, oa = _safe_float(had.get("h")), _safe_float(had.get("d")), _safe_float(had.get("a"))
@@ -423,7 +423,7 @@ class SportteryRealtimeCollector:
         2. `intl_start` 至 `club_start`（默认 2018-06 至 2024-04，完整覆盖两届世界杯+洲际杯+欧国联+世预赛）：
            按国家队专属 `leagueId` 精准拉取，不引入陈旧俱乐部噪声。
         """
-        today = date.today()
+        today = bjt_today()
         by_id: dict[str, MatchRecord] = {}
 
         # 第一部分：2018-06 .. club_start 的两届世界杯周期国家队历史
@@ -487,7 +487,7 @@ class SportteryRealtimeCollector:
             return None
         pool = pool_for_competition(comp)
 
-        d_str = (row.get("matchDate") or date.today().isoformat())[:10]
+        d_str = (row.get("matchDate") or bjt_today().isoformat())[:10]
         try:
             # 完场接口仅精确到日，默认标记为当日 12:00，配合 2.2 小时防穿越窗口对次日及之后比赛生效
             kickoff = datetime.strptime(f"{d_str} 12:00:00", "%Y-%m-%d %H:%M:%S")
@@ -533,14 +533,14 @@ class SportteryRealtimeCollector:
         comp = (row.get("leagueAbbName") or "国际赛事").strip()
         if not home or not away:
             return None
-        d_str = (row.get("matchDate") or date.today().isoformat())[:10]
+        d_str = (row.get("matchDate") or bjt_today().isoformat())[:10]
         t_str = (row.get("matchTime") or "12:00:00")[:8]
         if len(t_str) == 5:
             t_str += ":00"
         try:
             kickoff = datetime.strptime(f"{d_str} {t_str}", "%Y-%m-%d %H:%M:%S")
         except ValueError:
-            kickoff = datetime.now().replace(microsecond=0) - timedelta(hours=3)
+            kickoff = bjt_now_naive().replace(microsecond=0) - timedelta(hours=3)
         return MatchRecord(
             match_id=f"JC_{mid}",
             league=pool_for_competition(comp),

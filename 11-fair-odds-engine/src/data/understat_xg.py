@@ -27,7 +27,7 @@ import sqlite3
 from typing import Any
 import requests
 
-from .schema import MatchRecord
+from .schema import MatchRecord, bjt_today
 from .xg_provider import compute_shot_quality_npxg
 
 logger = logging.getLogger(__name__)
@@ -452,7 +452,7 @@ class UnderstatXGClient:
             return 2000 + int(s[:2])
         if len(s) >= 4 and s[:4].isdigit():
             return int(s[:4])
-        return datetime.now().year
+        return bjt_today().year
 
     @classmethod
     def parse_understat_html_or_json(cls, content: str) -> list[dict[str, Any]]:

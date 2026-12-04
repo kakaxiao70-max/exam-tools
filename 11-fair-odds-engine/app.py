@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime, timedelta
 import importlib
 import io
 from pathlib import Path
@@ -31,6 +32,7 @@ from src.data.odds_autofill import (  # noqa: E402
     parse_pasted_odds_text,
     save_odds_api_key,
 )
+from src.data.schema import BJT_TZ, to_bjt_aware  # noqa: E402
 from src.data.sporttery_realtime import MAINSTREAM_TOURNAMENT_CATEGORIES, UpcomingFixture  # noqa: E402
 from src.data.squad_valuation import get_national_squad_value_meur  # noqa: E402
 from src.data.understat_xg import UnderstatXGClient  # noqa: E402
@@ -68,6 +70,7 @@ st.set_page_config(
 def get_pricing_service(_ver: int = 10) -> FairOddsPricingService:
     """热重载底层子模块并初始化精算服务，使正在运行的 Streamlit 进程无需重启黑窗口即可热更新全部新功能。"""
     for mod_name in (
+        "src.data.schema",
         "src.data.sporttery_realtime",
         "src.data.leisu_guide",
         "src.data.odds_autofill",
@@ -297,8 +300,8 @@ with tab_live:
 
         odds_client_live = TheOddsAPIClient(ENGINE_ROOT / "data", api_key=odds_api_key)
 
-        now_ts = pd.Timestamp.now().to_pydatetime().replace(tzinfo=None)
-        now_cutoff = now_ts - pd.Timedelta(minutes=130)
+        now_bjt = datetime.now(BJT_TZ)
+        now_ts = now_bjt.replace(tzinfo=None)
 
         flt_c1, flt_c2, flt_c3, flt_c4 = st.columns([1.15, 0.95, 0.85, 0.90], vertical_alignment="bottom")
         with flt_c1:
@@ -321,10 +324,18 @@ with tab_live:
             if sel_comps:
                 smart_sync_comps = set(sel_comps)
             else:
-                near_horizon = now_ts + pd.Timedelta(hours=18)
-                smart_sync_comps = {f.competition for f in upcoming_list if now_ts - pd.Timedelta(minutes=15) <= f.kickoff_time <= near_horizon}
+                near_horizon_bjt = now_bjt + timedelta(hours=18)
+                smart_sync_comps = {
+                    f.competition
+                    for f in upcoming_list
+                    if now_bjt - timedelta(minutes=15) <= to_bjt_aware(f.kickoff_time) <= near_horizon_bjt
+                }
                 if not smart_sync_comps:
-                    smart_sync_comps = {f.competition for f in upcoming_list if f.kickoff_time >= now_cutoff}
+                    smart_sync_comps = {
+                        f.competition
+                        for f in upcoming_list
+                        if to_bjt_aware(f.kickoff_time) >= now_bjt
+                    }
             if st.button(":material/cloud_sync: 按需刷新『平博』盘口(省流)", type="primary", width="stretch"):
                 if not odds_api_key:
                     st.warning("请先在左侧栏配置免费 The Odds API Key")
@@ -346,7 +357,8 @@ with tab_live:
         hide_fin_flag = time_win_mode == "仅未开球"
         filtered_fixtures = []
         for f in upcoming_list:
-            if hide_fin_flag and f.kickoff_time < now_cutoff:
+            f_ko_bjt = to_bjt_aware(f.kickoff_time)
+            if hide_fin_flag and f_ko_bjt < now_bjt:
                 continue
             if src_mode == "仅体彩有赔率场次" and f.source_tag == "雷速推荐":
                 continue
@@ -355,8 +367,8 @@ with tab_live:
             if sel_comps and f.competition not in sel_comps:
                 continue
             filtered_fixtures.append(f)
-        if not filtered_fixtures and hide_fin_flag and not sel_comps:
-            filtered_fixtures = list(upcoming_list)
+        if not filtered_fixtures and hide_fin_flag:
+            st.info(f"当前北京时间（{now_bjt.strftime('%Y-%m-%d %H:%M')} UTC+8）下暂无未开球场次，已严格过滤早于当前时间的完场/已开赛场次。")
 
         lobby_rows = []
         fixture_lookup: dict[str, UpcomingFixture] = {}
@@ -427,7 +439,7 @@ with tab_live:
             elif ev_val > 0 and stake_val > 0:
                 rec_dir = f"{bo.get('玩法', '')[:2]}·{bo.get('方向', '-')}"
                 pos_ev_marquee.append(f"[{fx.competition}] {fx.home_team} vs {fx.away_team} → {rec_dir} (EV {ev_val*100:+.1f}%)")
-                if fx.kickoff_time >= now_ts - pd.Timedelta(minutes=5):
+                if to_bjt_aware(fx.kickoff_time) >= now_bjt - timedelta(minutes=5):
                     ledger_batch_candidates.append(
                         {
                             "kickoff_time": fx.kickoff_time,
@@ -1093,7 +1105,7 @@ with tab_single:
                     )
                 with rec_c3:
                     if st.button(":material/bookmark_add: 锁存记入实盘账本", type="primary", width="stretch", key="tab2_rec_btn"):
-                        ko_dt = matched_today_fx.kickoff_time if matched_today_fx else pd.Timestamp.now().to_pydatetime().replace(tzinfo=None, microsecond=0)
+                        ko_dt = matched_today_fx.kickoff_time if matched_today_fx else datetime.now(BJT_TZ).replace(tzinfo=None, microsecond=0)
                         comp_tag = matched_today_fx.competition if matched_today_fx else (sub_comp if not str(sub_comp).startswith("全部") else league_code)
                         with BetLedgerStore(service.db_path) as ldg_t2:
                             ldg_t2.record_bet(

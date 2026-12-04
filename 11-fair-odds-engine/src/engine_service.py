@@ -29,6 +29,7 @@ from .data.leisu_guide import (
     infer_prior_from_ranking_tag,
     merge_sporttery_and_leisu,
 )
+from .data.schema import bjt_now_naive, to_bjt_aware
 from .data.sporttery_realtime import (
     COMPETITION_IMPORTANCE_WEIGHTS,
     SportteryRealtimeCollector,
@@ -210,7 +211,7 @@ class FairOddsPricingService:
     ) -> list[UpcomingFixture]:
         """本地滚动归档池：即使体彩和雷速官网次日下架昨日赛程，本地仍自动保留近 36 小时（1.5 天）完整盘口与情报供复盘。"""
         archive_path = self.data_dir / "raw_live" / "rolling_fixtures_archive.json"
-        now = datetime.now().replace(tzinfo=None)
+        now = bjt_now_naive()
         min_keep_time = now - timedelta(hours=retention_hours)
 
         by_key: dict[str, UpcomingFixture] = {}
@@ -218,7 +219,7 @@ class FairOddsPricingService:
             try:
                 raw_list = json.loads(archive_path.read_text(encoding="utf-8"))
                 for item in raw_list:
-                    kt = datetime.fromisoformat(item["kickoff_time"])
+                    kt = to_bjt_aware(datetime.fromisoformat(item["kickoff_time"])).replace(tzinfo=None)
                     if kt < min_keep_time:
                         continue
                     fx_old = UpcomingFixture(
@@ -322,10 +323,8 @@ class FairOddsPricingService:
         merged = self._merge_with_rolling_archive(merged, retention_hours=36.0)
 
         if hide_finished:
-            cutoff_fin = datetime.now().replace(tzinfo=None) - timedelta(minutes=130)
-            active = [f for f in merged if f.kickoff_time >= cutoff_fin]
-            if active:
-                return active
+            now_bjt_naive = bjt_now_naive()
+            return [f for f in merged if to_bjt_aware(f.kickoff_time).replace(tzinfo=None) >= now_bjt_naive]
         return merged
 
     def sync_league_data(
@@ -700,7 +699,7 @@ class FairOddsPricingService:
         lineup_impact: MatchLineupAdjustmentInput | None = None,
     ) -> MatchPricingOutput:
         """执行完整精算定价（含场地东道主三态、淘汰赛保守修正、雷速排名跨联赛先验、竞彩让球盘与小样本防虚高保护）。"""
-        k_time = kickoff_time or (datetime.now().replace(tzinfo=None) + timedelta(hours=3))
+        k_time = kickoff_time or (bjt_now_naive() + timedelta(hours=3))
         b = self._get_asof_replay_bundle(league, k_time) if kickoff_time is not None else self.ensure_league_ready(league)
         dc: TimeDecayedDixonColes = b["dc_model"]
         ext: RollingContextExtractor = b["extractor"]

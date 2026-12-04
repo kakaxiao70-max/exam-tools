@@ -3,8 +3,32 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
+
+BJT_TZ = timezone(timedelta(hours=8))
+
+
+def bjt_now() -> datetime:
+    """返回带北京时间偏移 (UTC+8) 的当前时间。"""
+    return datetime.now(BJT_TZ)
+
+
+def bjt_now_naive() -> datetime:
+    """返回不带 tzinfo 的当前北京时间（与赛程库北京时间对齐）。"""
+    return datetime.now(BJT_TZ).replace(tzinfo=None)
+
+
+def bjt_today() -> date:
+    """返回当前北京时间日期。"""
+    return datetime.now(BJT_TZ).date()
+
+
+def to_bjt_aware(dt: datetime) -> datetime:
+    """将任意 datetime 规范化为北京时间 (UTC+8)；naive 时间默认视为北京时间。"""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=BJT_TZ)
+    return dt.astimezone(BJT_TZ)
 
 
 @dataclass

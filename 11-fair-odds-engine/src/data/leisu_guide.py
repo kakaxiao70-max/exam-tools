@@ -18,6 +18,7 @@ from typing import Any
 import requests
 from bs4 import BeautifulSoup
 
+from .schema import bjt_now_naive, bjt_today
 from .sporttery_realtime import (
     DEFAULT_NEUTRAL_COMPETITIONS,
     LEAGUE_STRENGTH_PRIOR,
@@ -108,7 +109,7 @@ def infer_prior_from_ranking_tag(rank_tag: str) -> float | None:
 
 def parse_leisu_guide_html(html: str, ref_year: int | None = None) -> list[UpcomingFixture]:
     """解析 `https://www.leisu.com/guide` HTML，提取全部待赛推荐场次、联赛排名与有利/不利情报。"""
-    year = ref_year or date.today().year
+    year = ref_year or bjt_today().year
     soup = BeautifulSoup(html, "html.parser")
     fixtures: list[UpcomingFixture] = []
 
@@ -119,7 +120,7 @@ def parse_leisu_guide_html(html: str, ref_year: int | None = None) -> list[Upcom
         if m_md:
             month, day = int(m_md.group(1)), int(m_md.group(2))
         else:
-            today = date.today()
+            today = bjt_today()
             month, day = today.month, today.day
 
         for card in date_block.find_all("div", class_="guide-match-list"):
@@ -160,7 +161,7 @@ def parse_leisu_guide_html(html: str, ref_year: int | None = None) -> list[Upcom
             try:
                 kickoff = datetime(year, month, day, hh, mm)
             except ValueError:
-                kickoff = datetime.now().replace(second=0, microsecond=0)
+                kickoff = bjt_now_naive().replace(second=0, microsecond=0)
 
             # 提取赛前优劣势情报（若有展开块）
             intel_parts: list[str] = []

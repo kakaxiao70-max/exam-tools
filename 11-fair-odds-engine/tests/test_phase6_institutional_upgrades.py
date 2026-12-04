@@ -242,6 +242,64 @@ def test_bet_ledger_five_state_settlement_and_clv_audit(tmp_path: Path) -> None:
         assert summary.avg_clv_pct == 10.0
 
 
+def test_beijing_timezone_upcoming_filter_strictly_drops_started_matches(monkeypatch, tmp_path: Path) -> None:
+    """验证即使服务器处于 UTC 时区，『仅未开球』也严格按北京时间 (UTC+8) 过滤掉已开赛/完场场次。"""
+    from datetime import timedelta, timezone
+    from src.data.schema import BJT_TZ, bjt_now, to_bjt_aware
+    from src.data.sporttery_realtime import UpcomingFixture
+
+    assert BJT_TZ == timezone(timedelta(hours=8))
+    now_bjt = bjt_now()
+    assert now_bjt.utcoffset() == timedelta(hours=8)
+
+    # 模拟北京时间 2026-12-05 00:45 (此时 UTC 仍为 2026-12-04 16:45)
+    sim_now_bjt = datetime(2026, 12, 5, 0, 45, tzinfo=BJT_TZ)
+    fx_finished = UpcomingFixture(
+        match_id="JC_OLD",
+        match_num_str="周五001",
+        competition="日职",
+        pool_code="GLOBAL_CLUB",
+        kickoff_time=datetime(2026, 12, 4, 17, 30),  # 北京时间 17:30 已完场
+        home_team="东京FC",
+        away_team="川崎前锋",
+        home_rank="",
+        away_rank="",
+        had_odds=None,
+        hhad_line=None,
+        hhad_odds=None,
+        ou25_implied_odds=None,
+        is_neutral_default=False,
+    )
+    fx_future = UpcomingFixture(
+        match_id="JC_NEW",
+        match_num_str="周五002",
+        competition="德乙",
+        pool_code="GLOBAL_CLUB",
+        kickoff_time=datetime(2026, 12, 5, 1, 30),  # 北京时间 01:30 尚未开球
+        home_team="比勒费尔德",
+        away_team="德累斯顿",
+        home_rank="",
+        away_rank="",
+        had_odds=None,
+        hhad_line=None,
+        hhad_odds=None,
+        ou25_implied_odds=None,
+        is_neutral_default=False,
+    )
+
+    kept = [f for f in (fx_finished, fx_future) if to_bjt_aware(f.kickoff_time) >= sim_now_bjt]
+    assert [f.home_team for f in kept] == ["比勒费尔德"]
+
+    svc = FairOddsPricingService(ENGINE_ROOT / "data")
+    monkeypatch.setattr(svc, "_merge_with_rolling_archive", lambda merged, retention_hours=36.0: [fx_finished, fx_future])
+    monkeypatch.setattr(svc._rt_collector, "fetch_today_upcoming", lambda use_cache_first=True: [])
+    monkeypatch.setattr("src.engine_service.fetch_leisu_guide_fixtures", lambda cache_dir, use_cache_first=True: [])
+    monkeypatch.setattr("src.engine_service.bjt_now_naive", lambda: sim_now_bjt.replace(tzinfo=None))
+
+    res_hide = svc.fetch_today_upcoming(use_cache_first=True, include_leisu=False, hide_finished=True)
+    assert [f.home_team for f in res_hide] == ["比勒费尔德"]
+
+
 def test_streamlit_app_7_tabs_headless_smoke() -> None:
     """验证集成全部 4 项机构级升级与 7 大页签后的 app.py 无头渲染 0 异常。"""
     from streamlit.testing.v1 import AppTest

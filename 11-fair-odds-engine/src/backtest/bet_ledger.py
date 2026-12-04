@@ -22,6 +22,7 @@ from typing import Any
 
 import pandas as pd
 
+from ..data.schema import bjt_now_naive
 from ..data.understat_xg import SPORTTERY_CN_TO_FD_EN
 from ..pricing.asian_handicap import settle_asian_handicap, settle_totals
 
@@ -214,7 +215,7 @@ class BetLedgerStore:
         """记录单笔实盘/模拟注单，返回 `bet_id`。同场同玩法同盘口若仍未结算则平滑更新赔率与注额。"""
         ln_val = _parse_line_value(line)
         m_key = build_bet_match_key(kickoff_time, home_team, away_team, market, selection_code, ln_val)
-        now_str = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+        now_str = bjt_now_naive().strftime("%Y-%m-%dT%H:%M:%S")
         ko_str = kickoff_time.replace(tzinfo=None).strftime("%Y-%m-%dT%H:%M:%S")
         ev_val = float(model_prob) * float(taken_odds) - 1.0
         eff_stake = max(10.0, round(float(stake), 1)) if float(stake) > 0 else 100.0
@@ -347,7 +348,7 @@ class BetLedgerStore:
                     match_idx.setdefault((hv, av), []).append(pack)
 
         settled_cnt = 0
-        now_str = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+        now_str = bjt_now_naive().strftime("%Y-%m-%dT%H:%M:%S")
 
         for b in pendings:
             b_date = datetime.fromisoformat(b["kickoff_time"]).date()
