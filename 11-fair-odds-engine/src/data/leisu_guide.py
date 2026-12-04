@@ -109,7 +109,8 @@ def infer_prior_from_ranking_tag(rank_tag: str) -> float | None:
 
 def parse_leisu_guide_html(html: str, ref_year: int | None = None) -> list[UpcomingFixture]:
     """解析 `https://www.leisu.com/guide` HTML，提取全部待赛推荐场次、联赛排名与有利/不利情报。"""
-    year = ref_year or bjt_today().year
+    ref_today = bjt_today()
+    year = ref_year or ref_today.year
     soup = BeautifulSoup(html, "html.parser")
     fixtures: list[UpcomingFixture] = []
 
@@ -120,8 +121,14 @@ def parse_leisu_guide_html(html: str, ref_year: int | None = None) -> list[Upcom
         if m_md:
             month, day = int(m_md.group(1)), int(m_md.group(2))
         else:
-            today = bjt_today()
-            month, day = today.month, today.day
+            month, day = ref_today.month, ref_today.day
+
+        eff_year = year
+        if ref_year is None:
+            if ref_today.month == 12 and month == 1:
+                eff_year = year + 1
+            elif ref_today.month == 1 and month == 12:
+                eff_year = year - 1
 
         for card in date_block.find_all("div", class_="guide-match-list"):
             ml = card.find("div", class_="match-list")
@@ -159,7 +166,7 @@ def parse_leisu_guide_html(html: str, ref_year: int | None = None) -> list[Upcom
             hm_match = re.match(r"(\d{1,2}):(\d{2})", time_str)
             hh, mm = (int(hm_match.group(1)), int(hm_match.group(2))) if hm_match else (20, 0)
             try:
-                kickoff = datetime(year, month, day, hh, mm)
+                kickoff = datetime(eff_year, month, day, hh, mm)
             except ValueError:
                 kickoff = bjt_now_naive().replace(second=0, microsecond=0)
 

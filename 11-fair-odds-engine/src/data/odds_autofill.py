@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 import json
 import logging
 import os
@@ -23,6 +24,7 @@ from typing import Any
 import unicodedata
 import requests
 
+from .schema import to_bjt_aware
 from .sporttery_realtime import UpcomingFixture
 
 logger = logging.getLogger(__name__)
@@ -675,7 +677,26 @@ class TheOddsAPIClient:
         except Exception as exc:
             logger.debug("写入 Odds API 缓存失败: %s", exc)
 
-    def lookup_cached_only(self, home_team: str, away_team: str) -> ParsedOddsBundle | None:
+    @staticmethod
+    def _event_kickoff_matches(ev: dict[str, Any], expected_kickoff: datetime | None, tol_hours: float = 20.0) -> bool:
+        if expected_kickoff is None:
+            return True
+        raw_ct = str(ev.get("commence_time") or "").strip()
+        if not raw_ct:
+            return True
+        try:
+            ev_bjt = to_bjt_aware(datetime.fromisoformat(raw_ct.replace("Z", "+00:00"))).replace(tzinfo=None)
+            exp_bjt = to_bjt_aware(expected_kickoff).replace(tzinfo=None)
+            return abs((ev_bjt - exp_bjt).total_seconds()) <= tol_hours * 3600.0
+        except Exception:
+            return True
+
+    def lookup_cached_only(
+        self,
+        home_team: str,
+        away_team: str,
+        expected_kickoff: datetime | None = None,
+    ) -> ParsedOddsBundle | None:
         """零额度消耗：仅从本地已缓存的 The Odds API 赛事池（含近 36 小时历史快照）匹配指定对阵的平博盘口。"""
         cache = self._load_cache()
         for k, entry in cache.items():
@@ -683,8 +704,10 @@ class TheOddsAPIClient:
                 continue
             self.remaining_requests = entry.get("remaining", self.remaining_requests)
             for ev in (entry.get("events") or []):
-                if _team_matches_api_name(home_team, str(ev.get("home_team", ""))) and _team_matches_api_name(
-                    away_team, str(ev.get("away_team", ""))
+                if (
+                    _team_matches_api_name(home_team, str(ev.get("home_team", "")))
+                    and _team_matches_api_name(away_team, str(ev.get("away_team", "")))
+                    and self._event_kickoff_matches(ev, expected_kickoff)
                 ):
                     return self._extract_event_bundle(ev)
         # 回退查找近 36 小时快照（昨日完场比赛复盘时依然保留赛前平博盘口，且 0 消耗！）
@@ -695,8 +718,10 @@ class TheOddsAPIClient:
                 if not isinstance(item, dict) or (now - float(item.get("saved_ts", 0))) > 36 * 3600:
                     continue
                 ev = item.get("ev") or {}
-                if _team_matches_api_name(home_team, str(ev.get("home_team", ""))) and _team_matches_api_name(
-                    away_team, str(ev.get("away_team", ""))
+                if (
+                    _team_matches_api_name(home_team, str(ev.get("home_team", "")))
+                    and _team_matches_api_name(away_team, str(ev.get("away_team", "")))
+                    and self._event_kickoff_matches(ev, expected_kickoff)
                 ):
                     return self._extract_event_bundle(ev)
         return None

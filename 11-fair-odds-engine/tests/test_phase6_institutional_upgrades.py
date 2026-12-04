@@ -323,6 +323,112 @@ def test_beijing_timezone_upcoming_filter_strictly_drops_started_matches(monkeyp
     assert [f.home_team for f in res_hide] == ["比勒费尔德"]
 
 
+def test_clv_rematch_guard_and_leisu_year_rollover(monkeypatch, tmp_path: Path) -> None:
+    """验证平博缓存 CLV 不跨日期误匹配、不覆盖已手动平仓注单，且雷速解析支持 12月->1月 跨年。"""
+    import json
+    from datetime import date
+    from src.backtest.bet_ledger import BetLedgerStore
+    from src.data.leisu_guide import parse_leisu_guide_html
+
+    # 1. CLV 日期隔离与已结单保护
+    db_file = tmp_path / "clv_guard.db"
+    cache_dir = tmp_path / "data"
+    raw_live_dir = cache_dir / "raw_live"
+    raw_live_dir.mkdir(parents=True, exist_ok=True)
+    (raw_live_dir / "the_odds_api_cache.json").write_text(
+        json.dumps(
+            {
+                "soccer_epl": {
+                    "ts": 9999999999.0,
+                    "remaining": 450,
+                    "events": [
+                        {
+                            "home_team": "Arsenal",
+                            "away_team": "Chelsea",
+                            "commence_time": "2026-12-10T15:00:00Z",
+                            "bookmakers": [
+                                {
+                                    "key": "pinnacle",
+                                    "markets": [
+                                        {
+                                            "key": "h2h",
+                                            "outcomes": [
+                                                {"name": "Arsenal", "price": 2.40},
+                                                {"name": "Draw", "price": 3.40},
+                                                {"name": "Chelsea", "price": 3.10},
+                                            ],
+                                        }
+                                    ],
+                                }
+                            ],
+                        }
+                    ],
+                }
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    with BetLedgerStore(db_file) as ldg:
+        b_old = ldg.record_bet(
+            kickoff_time=datetime(2026, 12, 1, 22, 0),
+            league_pool="E0",
+            competition="英超",
+            home_team="阿森纳",
+            away_team="切尔西",
+            market="1x2",
+            selection_code="H",
+            selection_label="主胜",
+            line="-",
+            model_prob=0.55,
+            fair_odds=1.82,
+            taken_odds=1.95,
+            stake=100.0,
+        )
+        ldg.update_closing_odds(b_old, 1.85)
+        ldg.settle_bet_by_score(b_old, 2, 0)
+        b_new = ldg.record_bet(
+            kickoff_time=datetime(2026, 12, 10, 23, 0),
+            league_pool="E0",
+            competition="英超",
+            home_team="阿森纳",
+            away_team="切尔西",
+            market="1x2",
+            selection_code="H",
+            selection_label="主胜",
+            line="-",
+            model_prob=0.50,
+            fair_odds=2.00,
+            taken_odds=2.50,
+            stake=100.0,
+        )
+        upd = ldg.refresh_closing_odds_from_live_cache(cache_dir)
+        assert upd == 1
+        df = ldg.list_dataframe()
+        row_old = df[df["bet_id"] == b_old].iloc[0]
+        row_new = df[df["bet_id"] == b_new].iloc[0]
+        assert float(row_old["closing_odds"]) == 1.85
+        assert float(row_new["closing_odds"]) == 2.40
+
+    # 2. 雷速 12 月浏览 1 月初赛程跨年推断
+    monkeypatch.setattr("src.data.leisu_guide.bjt_today", lambda: date(2026, 12, 31))
+    sample_html = """
+    <div class="guide-match-date">
+      <div class="match-date">01-02 星期六</div>
+      <div class="guide-match-list"><div class="match-list">
+        <p class="time">20:30</p>
+        <a class="comp-name">英超</a>
+        <div class="match-home"><a class="name">阿森纳</a></div>
+        <div class="match-away"><a class="name">切尔西</a></div>
+        <a href="/live/detail-99901"></a>
+      </div></div>
+    </div>
+    """
+    fxs = parse_leisu_guide_html(sample_html)
+    assert len(fxs) == 1
+    assert fxs[0].kickoff_time == datetime(2027, 1, 2, 20, 30)
+
+
 def test_streamlit_app_7_tabs_headless_smoke() -> None:
     """验证集成全部 4 项机构级升级与 7 大页签后的 app.py 无头渲染 0 异常。"""
     from streamlit.testing.v1 import AppTest

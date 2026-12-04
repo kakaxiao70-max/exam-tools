@@ -33,6 +33,18 @@ def to_bjt_aware(dt: datetime) -> datetime:
     return dt.astimezone(BJT_TZ)
 
 
+def _pick_preferred_fixture(fixtures: list, home_team: str, away_team: str):
+    """在今日+36h归档池中匹配主客队时，优先返回尚未开赛的最近一场，其次返回最新一场。"""
+    cands = [f for f in fixtures if f.home_team == home_team and f.away_team == away_team]
+    if not cands:
+        return None
+    now_bjt = datetime.now(BJT_TZ)
+    upcoming = [f for f in cands if to_bjt_aware(f.kickoff_time) >= now_bjt]
+    if upcoming:
+        return min(upcoming, key=lambda f: to_bjt_aware(f.kickoff_time))
+    return max(cands, key=lambda f: to_bjt_aware(f.kickoff_time))
+
+
 # 若 Streamlit Cloud 热重载复用旧进程，先按依赖顺序刷新已加载的底层模块，避免旧缓存引发 ImportError
 for _stale_mod in (
     "src.data.schema",
@@ -113,7 +125,7 @@ def get_pricing_service(_ver: int = 12) -> FairOddsPricingService:
 
 
 @st.cache_data(ttl=180)
-def cached_today_upcoming(_ver: int = 12) -> list[UpcomingFixture]:
+def cached_today_upcoming(_ver: int = 13) -> list[UpcomingFixture]:
     """缓存 3 分钟的今日全球实时待赛列表（中国体彩 + 雷速推荐页 + 近36h归档 + 半全场HAFU）。"""
     return get_pricing_service().fetch_today_upcoming(include_leisu=True)
 
@@ -391,8 +403,11 @@ with tab_live:
             if sel_comps and f.competition not in sel_comps:
                 continue
             filtered_fixtures.append(f)
-        if not filtered_fixtures and hide_fin_flag:
-            st.info(f"当前北京时间（{now_bjt.strftime('%Y-%m-%d %H:%M')} UTC+8）下暂无未开球场次，已严格过滤早于当前时间的完场/已开赛场次。")
+        if not filtered_fixtures:
+            if hide_fin_flag:
+                st.info(f"当前北京时间（{now_bjt.strftime('%Y-%m-%d %H:%M')} UTC+8）下暂无未开球场次，已严格过滤早于当前时间的完场/已开赛场次。")
+            else:
+                st.info("当前数据源与赛事筛选条件下暂无匹配场次，请放宽上方筛选条件或切换到『保留近1天半(含完场)』。")
 
         lobby_rows = []
         fixture_lookup: dict[str, UpcomingFixture] = {}
@@ -507,8 +522,9 @@ with tab_live:
             key="tab1_lobby_pulse",
         )
 
-        with st.container(border=True):
-            st.dataframe(pd.DataFrame(lobby_rows), width="stretch", hide_index=True, alt="今日全球实时待赛精算总览表")
+        if lobby_rows:
+            with st.container(border=True):
+                st.dataframe(pd.DataFrame(lobby_rows), width="stretch", hide_index=True, alt="今日全球实时待赛精算总览表")
 
         # 一键选中任意今日比赛透视完整 10x10 矩阵、亚盘梯队与雷速赛前情报
         st.markdown("**快速深度拆解单场（10x10 精确比分矩阵 + 全档位公平亚盘水位表 + 雷速赛前优劣势情报）：**")
@@ -735,7 +751,7 @@ with tab_single:
 
     # 切换主客队时：优先从本地平博缓存自动填满 12 格（欧赔+亚盘+大小球），次选体彩实时欧赔！
     today_fxs = cached_today_upcoming()
-    matched_today_fx = next((f for f in today_fxs if f.home_team == home_team and f.away_team == away_team), None)
+    matched_today_fx = _pick_preferred_fixture(today_fxs, home_team, away_team)
     cur_pair_sig = f"{league_code}::{home_team}::{away_team}"
     if st.session_state.get("_last_autofill_pair") != cur_pair_sig:
         st.session_state["_last_autofill_pair"] = cur_pair_sig
@@ -1223,7 +1239,7 @@ with tab_inplay:
             st.session_state["ip_away_sel"] = away_team if away_team in ip_away_opts else ip_away_opts[0]
         ip_away = st.selectbox("推演客队", options=ip_away_opts, key="ip_away_sel")
 
-    ip_fx_match = next((f for f in cached_today_upcoming() if f.home_team == ip_home and f.away_team == ip_away), None)
+    ip_fx_match = _pick_preferred_fixture(cached_today_upcoming(), ip_home, ip_away)
     ip_pre = service.price_match(
         league=league_code,
         home_team=ip_home,
@@ -1450,23 +1466,33 @@ with tab_ledger:
         "支持一键自动扫描完场库结算 `1X2 / 亚盘0.25拆单半赢半输 / 大小球 / 让球 / 半全场`，自动生成净值曲线与分赛事归因。"
     )
 
-    with BetLedgerStore(service.db_path) as ledger_ui:
-        act_c1, act_c2, act_c3 = st.columns([1.3, 1.1, 1.0])
-        with act_c1:
-            if st.button(":material/fact_check: 立即拉取完场比分自动批改红黑 & 刷新平博收盘 CLV", type="primary", width="stretch"):
-                with st.spinner("正在拉取最新完场赛果并核对账本注单..."):
-                    sync_res = service.sync_recent_finished_and_settle(days_back=7)
-                if sync_res["fetched_fresh"] == 0:
-                    st.warning(
-                        f"已扫描本地完场库（检查待赛单 {sync_res['checked']} 笔 → 新批改 **{sync_res['settled']}** 笔 ｜ 刷新 CLV **{sync_res['clv_updated']}** 笔）。"
-                        "云端节点本次未从体彩网关拉取到新完场赛果，如比赛已结束可在下方「手动录比分结算 / 补录收盘赔率」直接输入比分一键批改！"
-                    )
-                else:
-                    st.success(
-                        f"已同步最新完场 {sync_res['fetched_fresh']} 场 → 检查待赛单 {sync_res['checked']} 笔 → "
-                        f"新批改完场 **{sync_res['settled']}** 笔 ｜ 刷新临场收盘 CLV **{sync_res['clv_updated']}** 笔！"
-                    )
+    act_c1, act_c2, act_c3 = st.columns([1.3, 1.1, 1.0])
+    tab4_sync_msg: tuple[str, str] | None = None
+    with act_c1:
+        if st.button(":material/fact_check: 立即拉取完场比分自动批改红黑 & 刷新平博收盘 CLV", type="primary", width="stretch"):
+            with st.spinner("正在拉取最新完场赛果并核对账本注单..."):
+                sync_res = service.sync_recent_finished_and_settle(days_back=7)
+                if sync_res.get("fetched_fresh", 0) > 0:
+                    cached_today_upcoming.clear()
+            if sync_res["fetched_fresh"] == 0:
+                tab4_sync_msg = (
+                    "warning",
+                    f"已扫描本地完场库（检查待赛单 {sync_res['checked']} 笔 → 新批改 **{sync_res['settled']}** 笔 ｜ 刷新 CLV **{sync_res['clv_updated']}** 笔）。"
+                    "云端节点本次未从体彩网关拉取到新完场赛果，如比赛已结束可在下方「手动录比分结算 / 补录收盘赔率」直接输入比分一键批改！",
+                )
+            else:
+                tab4_sync_msg = (
+                    "success",
+                    f"已同步最新完场 {sync_res['fetched_fresh']} 场 → 检查待赛单 {sync_res['checked']} 笔 → "
+                    f"新批改完场 **{sync_res['settled']}** 笔 ｜ 刷新临场收盘 CLV **{sync_res['clv_updated']}** 笔！",
+                )
+    if tab4_sync_msg:
+        if tab4_sync_msg[0] == "warning":
+            st.warning(tab4_sync_msg[1])
+        else:
+            st.success(tab4_sync_msg[1])
 
+    with BetLedgerStore(service.db_path) as ledger_ui:
         ldg_summary = ledger_ui.get_summary()
         ldg_df = ledger_ui.list_dataframe()
 
@@ -1640,10 +1666,11 @@ with tab_ledger:
 # ==================== Tab 5: 批量盘口导入扫描 ====================
 with tab_batch:
     st.subheader("自定义批量盘口导入扫描器（支持外围初终盘亚盘与大小球 CSV）")
-    t0 = bundle["teams"][0]
-    t1 = bundle["teams"][min(1, len(bundle["teams"]) - 1)]
-    t2 = bundle["teams"][min(2, len(bundle["teams"]) - 1)]
-    t3 = bundle["teams"][min(3, len(bundle["teams"]) - 1)]
+    batch_teams = bundle.get("teams") or ["阿森纳", "切尔西", "利物浦", "曼彻斯特城"]
+    t0 = batch_teams[0]
+    t1 = batch_teams[min(1, len(batch_teams) - 1)]
+    t2 = batch_teams[min(2, len(batch_teams) - 1)]
+    t3 = batch_teams[min(3, len(batch_teams) - 1)]
     sample_csv = (
         "home_team,away_team,open_h,open_d,open_a,live_h,live_d,live_a,open_ah_line,live_ah_line,ah_h,ah_a,ou_line,ou_over,ou_under\n"
         f"{t0},{t1},1.80,3.80,4.50,1.85,3.75,4.30,-0.75,-0.75,2.02,1.88,2.75,1.95,1.95\n"
@@ -1652,10 +1679,24 @@ with tab_batch:
     st.download_button("下载批量导入 CSV 标准模板", data=sample_csv.encode("utf-8-sig"), file_name="matchday_template.csv", mime="text/csv")
     uploaded = st.file_uploader("上传今日外围/必发待赛 CSV（未上传时默认演示上方样例）", type=["csv"])
 
-    df_in = pd.read_csv(uploaded) if uploaded is not None else pd.read_csv(io.StringIO(sample_csv))
-    if st.button("执行批量精算定价与异动扫描", type="primary"):
+    df_in: pd.DataFrame | None = None
+    if uploaded is not None:
+        try:
+            df_in = pd.read_csv(uploaded)
+        except Exception as exc:
+            st.error(f"CSV 文件读取失败，请检查编码与格式：{exc}")
+    else:
+        df_in = pd.read_csv(io.StringIO(sample_csv))
+
+    required_batch_cols = {"home_team", "away_team", "open_h", "open_d", "open_a", "live_h", "live_d", "live_a", "open_ah_line", "live_ah_line", "ah_h", "ah_a", "ou_line", "ou_over", "ou_under"}
+    if df_in is not None and not required_batch_cols.issubset(df_in.columns):
+        missing_cols = sorted(required_batch_cols - set(df_in.columns))
+        st.warning(f"上传的 CSV 缺少必要列：{', '.join(missing_cols)}，请先下载上方标准模板核对列名。")
+        df_in = None
+
+    if st.button("执行批量精算定价与异动扫描", type="primary", disabled=(df_in is None or df_in.empty)):
         batch_rows = []
-        for _, r in df_in.iterrows():
+        for _, r in df_in.iterrows():  # type: ignore[union-attr]
             try:
                 out = service.price_match(
                     league=league_code,
@@ -1698,7 +1739,10 @@ with tab_rank:
     comp_filter_opts = ["全部赛事"] + list((bundle.get("competitions_map") or {}).keys())
     chosen_comp = st.selectbox("按子赛事筛选榜单（如：欧冠 / 亚冠精英 / 日职 / 韩职 / 巴甲 / 英超）", options=comp_filter_opts)
     rank_df = service.get_power_rankings(league_code, competition_filter=chosen_comp)
-    st.dataframe(rank_df, width="stretch", alt="球队攻防实力排行榜")
+    if rank_df.empty:
+        st.info("当前筛选赛事下暂无满足最低样本量要求的球队实力排名数据。")
+    else:
+        st.dataframe(rank_df, width="stretch", alt="球队攻防实力排行榜")
 
 # ==================== Tab 5: 历史回测审计 ====================
 with tab_audit:

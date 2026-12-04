@@ -180,8 +180,9 @@ class BetLedgerStore:
     def __init__(self, db_path: str | Path):
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(str(self.db_path))
+        self._conn = sqlite3.connect(str(self.db_path), timeout=30.0, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA busy_timeout = 30000")
         self._conn.executescript(LEDGER_SCHEMA_SQL)
         self._conn.commit()
 
@@ -448,8 +449,10 @@ class BetLedgerStore:
         from ..data.odds_autofill import TheOddsAPIClient
 
         rows = self._conn.execute(
-            "SELECT bet_id, home_team, away_team, market, selection_code, line, taken_odds "
-            "FROM bet_ledger ORDER BY kickoff_time DESC LIMIT 120"
+            "SELECT bet_id, kickoff_time, home_team, away_team, market, selection_code, line, taken_odds "
+            "FROM bet_ledger "
+            "WHERE status = 'PENDING' OR closing_odds IS NULL "
+            "ORDER BY kickoff_time DESC LIMIT 120"
         ).fetchall()
         if not rows:
             return 0
@@ -457,7 +460,11 @@ class BetLedgerStore:
         client = TheOddsAPIClient(data_dir=data_dir)
         updated = 0
         for r in rows:
-            bundle = client.lookup_cached_only(r["home_team"], r["away_team"])
+            try:
+                bet_ko = datetime.fromisoformat(str(r["kickoff_time"]))
+            except Exception:
+                bet_ko = None
+            bundle = client.lookup_cached_only(r["home_team"], r["away_team"], expected_kickoff=bet_ko)
             if bundle is None or not bundle.has_any:
                 continue
             mkt = str(r["market"]).lower()
