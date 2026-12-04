@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="云盘研习台" />
+  <meta name="description" content="云盘研习台 · 百度网盘备考资料索引、本地伴读、考点挖空背诵与遮挡刷题工作站" />
+  <title>云盘研习台 · 百度网盘备考资料舱</title>
+  <link rel="stylesheet" href="../assets/shared.css" />
+  <link rel="stylesheet" href="assets/pan-vault.css" />
+</head>
+<body>
+  <!-- Top Workspace Header -->
+  <header class="app-header">
+    <div class="header-left">
+      <a class="hub-back" href="../index.html" title="返回备考指挥中心">
+        <span>←</span><span class="back-label">备考指挥中心</span>
+      </a>
+      <div class="brand-cluster">
+        <div class="brand-seal" aria-hidden="true">盘</div>
+        <div class="brand-titles">
+          <h1>云盘研习台</h1>
+          <p>百度网盘资料索引 · 考点挖空 · 遮挡刷题</p>
+        </div>
+      </div>
+    </div>
+
+    <nav class="mode-nav" aria-label="核心工作台模式">
+      <button type="button" class="mode-btn active" data-mode="studio">
+        <span>① 分栏研习</span>
+        <span class="mode-count" id="navMatCount">0</span>
+      </button>
+      <button type="button" class="mode-btn" data-mode="cloze">
+        <span>② 考点背诵</span>
+        <span class="mode-count" id="navClozeCount">0</span>
+      </button>
+      <button type="button" class="mode-btn" data-mode="quiz">
+        <span>③ 刷题解析</span>
+        <span class="mode-count" id="navQuizCount">0</span>
+        <span class="mode-count wrong-pill hidden" id="navWrongBadge" title="错题本待斩数量">错0</span>
+      </button>
+      <button type="button" class="mode-btn" data-mode="matrix">
+        <span>④ 链接速览</span>
+      </button>
+    </nav>
+
+    <div class="header-right">
+      <button type="button" class="search-trigger" id="openSearchBtn" title="全局搜索资料、笔记、考点与题目 (Ctrl+K)">
+        <span class="row tight"><span>🔍</span><span class="search-placeholder">全局搜资料 / 考点 / 题目…</span></span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <button type="button" class="pv-btn" id="openMountFolderBtn" title="直接挂载电脑上从百度网盘下载的文件夹，自动内嵌阅读 PDF/Word/视频">
+        <span>📂 挂载本地夹</span>
+      </button>
+      <button type="button" class="pv-btn primary" id="openSmartAddBtn">
+        <span>+ 智能录入网盘资料</span>
+      </button>
+      <button type="button" class="pv-btn" id="openMobileSyncBtn" title="在手机或 iPad 上打开并实时同步做题与阅读进度">
+        <span>📱 手机/iPad</span>
+      </button>
+      <button type="button" class="pv-btn" id="openBackupBtn" title="导出/导入完整备份与示例数据管理">
+        <span>备份/数据</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Non-intrusive Seed Data Onboarding Banner -->
+  <div class="seed-banner hidden" id="seedBanner">
+    <div class="row tight">
+      <span class="badge teal">示例研习空间</span>
+      <span>当前展示内置考研备考演示数据（含高数讲义导图、线代记忆卡、408网课截屏、挖空卡与真题）。可随时一键清空开始录入你的百度网盘资料。</span>
+    </div>
+    <div class="row tight">
+      <button type="button" class="pv-btn xs amber" id="clearSeedBtn">🧹 清空示例，开始录入我的网盘资料</button>
+      <button type="button" class="pv-btn xs ghost" id="dismissSeedBannerBtn" title="隐藏此提示条">✕ 知道了</button>
+    </div>
+  </div>
+
+  <!-- Main Multi-Mode Workspace -->
+  <main class="workspace-main">
+
+    <!-- ==================================================================
+         MODE 1: Immersive 3-Column Reader Studio (分栏研习)
+         ================================================================== -->
+    <section class="mode-panel" id="panel-studio" aria-label="分栏研习工作台">
+      <!-- Mobile / Tablet 3-Pane Switcher -->
+      <div class="mobile-pane-bar" id="mobilePaneBar">
+        <button type="button" data-mpane="left">📂 目录与筛选</button>
+        <button type="button" data-mpane="center" class="active">📖 资料主视窗</button>
+        <button type="button" data-mpane="right">✍️ 随手记结晶</button>
+      </div>
+
+      <div class="studio-grid" id="studioGrid" data-mobile-pane="center">
+        <!-- LEFT SIDEBAR: Folder Tree, Format/Status Filters, Material List -->
+        <aside class="studio-left" aria-label="网盘资料目录树">
+          <div class="pane-head">
+            <span class="pane-head-title">📂 资料分类夹</span>
+            <div class="row tight">
+              <button type="button" class="pv-btn xs" id="addFolderBtn" title="新建分类文件夹">+ 新建夹</button>
+              <button type="button" class="pv-btn xs ghost" id="collapseLeftBtn" title="收起左侧目录栏">◧</button>
+            </div>
+          </div>
+
+          <div class="sidebar-scroll">
+            <!-- Folder Tree -->
+            <div class="folder-tree" id="folderTree"></div>
+
+            <!-- Format & Study Status Filter Chips -->
+            <div class="mini-filter-block">
+              <div class="row spread">
+                <span class="muted" style="font-size:11px;font-weight:700">格式与进度筛选</span>
+                <button type="button" class="pv-btn xs ghost" id="resetSideFiltersBtn" style="padding:1px 5px">重置</button>
+              </div>
+              <div class="mini-chip-row" id="typeFilterRow">
+                <button type="button" class="mini-chip active" data-type="all">全部</button>
+                <button type="button" class="mini-chip" data-type="pdf">PDF</button>
+                <button type="button" class="mini-chip" data-type="video">音视频</button>
+                <button type="button" class="mini-chip" data-type="image">导图/图</button>
+                <button type="button" class="mini-chip" data-type="folder">资料包</button>
+              </div>
+              <div class="mini-chip-row" id="statusFilterRow">
+                <button type="button" class="mini-chip active" data-status="all">全部状态</button>
+                <button type="button" class="mini-chip" data-status="todo">待看</button>
+                <button type="button" class="mini-chip" data-status="doing">研习中</button>
+                <button type="button" class="mini-chip" data-status="done">已学完</button>
+              </div>
+            </div>
+
+            <!-- Filtered Material Cards in Sidebar -->
+            <div>
+              <div class="row spread mb-8">
+                <span class="muted" style="font-size:11.5px;font-weight:700" id="sideListHeading">当前列表 (0)</span>
+                <button type="button" class="pv-btn xs" id="sideQuickAddBtn">+ 录入</button>
+              </div>
+              <div class="mat-nav-list" id="sideMaterialList"></div>
+            </div>
+          </div>
+
+          <div class="sidebar-footer">
+            <div class="row spread mb-8" style="font-size:11.5px">
+              <span class="muted">资料总体研习进度</span>
+              <strong class="mono" id="overallProgressLabel">0 / 0 (0%)</strong>
+            </div>
+            <div class="progress"><span id="overallProgressBar" style="width:0%"></span></div>
+          </div>
+        </aside>
+
+        <!-- CENTER STAGE: Material Capsule, Companion Viewer, Gallery, Linked Cloze & Quiz -->
+        <div class="studio-center" id="studioCenter">
+          <!-- Collapse/Expand Strip when sidebars are hidden -->
+          <div class="pane-toggle-strip">
+            <div class="row tight pane-crumb-wrap">
+              <button type="button" class="pv-btn xs hidden" id="expandLeftBtn">◧ 展开资料目录</button>
+              <span class="muted studio-crumb-text" id="studioBreadcrumb">全部资料</span>
+            </div>
+            <div class="row tight pane-hint-wrap">
+              <span class="muted" style="font-size:11.5px">按 <kbd>Ctrl+V</kbd> 秒贴导图截屏</span>
+              <button type="button" class="pv-btn xs hidden" id="expandRightBtn">展开随手记 ◨</button>
+            </div>
+          </div>
+
+          <!-- Empty State when no material exists or matches -->
+          <div class="stage-section hidden" id="studioEmptyState">
+            <div class="empty" style="padding:48px 20px">
+              <div style="font-size:32px;margin-bottom:8px">📦</div>
+              <h3 style="margin:0 0 8px;color:var(--ink);font-size:16px">当前筛选下暂无百度网盘研习资料</h3>
+              <p style="max-width:440px;margin:0 auto 16px">
+                粘贴百度网盘分享口令（支持单条或批量多条同时识别），自动提取链接与 4 位提取码，沉淀专属导图截屏、挖空考点与遮挡自测题。
+              </p>
+              <div class="row" style="justify-content:center">
+                <button type="button" class="pv-btn primary" id="emptyAddMatBtn">+ 智能录入网盘资料</button>
+                <button type="button" class="pv-btn" id="emptyResetFilterBtn">显示全部资料</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Active Material Workspace -->
+          <div id="studioActiveContent">
+            <!-- Top Material Header Capsule -->
+            <article class="material-hero-card" id="materialHeroCard">
+              <div class="mh-top-row">
+                <div class="mh-title-wrap">
+                  <span class="fmt-badge fmt-pdf" id="mhFormatBadge">PDF 讲义</span>
+                  <h2 class="mh-title" id="mhTitle">—</h2>
+                  <button type="button" class="star-btn" id="mhStarBtn" title="星标重点资料">★</button>
+                  <button type="button" class="status-pill st-doing" id="mhStatusBtn" title="点击切换研习状态：待看 → 研习中 → 已学完">研习中</button>
+                </div>
+                <div class="row tight">
+                  <button type="button" class="pv-btn cobalt" id="mhOpenPanBtn" title="自动拼接 ?pwd= 提取码并复制提取码后打开百度网盘">
+                    <span>🚀 打开百度网盘 (自动带提取码)</span>
+                  </button>
+                  <button type="button" class="pv-btn" id="mhEditBtn" title="编辑资料信息">编辑</button>
+                  <button type="button" class="pv-btn ghost danger" id="mhDeleteBtn" title="删除此网盘资料">删除</button>
+                </div>
+              </div>
+
+              <!-- Inner Path + Extraction Code + Stepper Progress -->
+              <div class="mh-path-bar">
+                <div class="row tight" style="min-width:0;flex:1">
+                  <span class="muted" style="font-size:12px">网盘定位：</span>
+                  <span class="inner-path-text" id="mhInnerPath">/</span>
+                  <span class="pwd-capsule" id="mhPwdBadge" title="点击仅复制 4 位提取码">
+                    提取码 <code id="mhPwdText">----</code> 📋
+                  </span>
+                  <button type="button" class="pv-btn xs" id="mhCopyShareBtn" title="复制完整百度网盘分享口令">复制完整口令</button>
+                </div>
+
+                <div class="row tight">
+                  <span class="muted" style="font-size:12px">学习定位：</span>
+                  <div class="progress-capsule">
+                    <input type="text" id="mhProgressInput" placeholder="如 P.042 / EP08 24:15" aria-label="学习进度定位" />
+                    <button type="button" class="pv-btn xs" id="mhStepMinusBtn" title="进度 -1">-1</button>
+                    <button type="button" class="pv-btn xs amber" id="mhStepPlusBtn" title="页码/集数快捷 +1">+1页/集</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="row tight mt-8" id="mhTagRow"></div>
+            </article>
+
+            <!-- Center Stage Section Filter Bar -->
+            <div class="stage-subtabs">
+              <div class="subtab-group" id="stageSubtabGroup">
+                <button type="button" class="subtab-btn active" data-subview="all">📑 全景同屏</button>
+                <button type="button" class="subtab-btn" data-subview="visual">🖼️ 导图快照与本地伴读 (<span id="subCntVisual">0</span>)</button>
+                <button type="button" class="subtab-btn" data-subview="cloze">🧠 本资料考点卡 (<span id="subCntCloze">0</span>)</button>
+                <button type="button" class="subtab-btn" data-subview="quiz">🎯 本资料配套题 (<span id="subCntQuiz">0</span>)</button>
+              </div>
+              <div class="row tight">
+                <button type="button" class="pv-btn xs" id="jumpPracticeClozeBtn">去背本资料考点 →</button>
+                <button type="button" class="pv-btn xs" id="jumpPracticeQuizBtn">去刷本资料题目 →</button>
+              </div>
+            </div>
+
+            <!-- SUB-SECTION 1: Visual Gallery & Zero-Upload Local File Companion -->
+            <section class="stage-section" id="secVisual">
+              <div class="section-head">
+                <h3>🖼️ 讲义导图画廊 & 本地文件零上传同屏伴读</h3>
+                <div class="row tight">
+                  <label class="pv-btn xs primary" for="companionFileInput" style="cursor:pointer">
+                    📂 打开已下载的本地 PDF / 视频 / 音频同屏看
+                  </label>
+                  <input type="file" id="companionFileInput" accept=".pdf,application/pdf,video/*,audio/*,image/*" class="hidden" />
+                  <label class="pv-btn xs" for="galleryUploadInput" style="cursor:pointer">
+                    + 上传导图/截屏图片
+                  </label>
+                  <input type="file" id="galleryUploadInput" accept="image/*" multiple class="hidden" />
+                </div>
+              </div>
+
+              <!-- Zero-upload Companion Banner or Active Player -->
+              <div class="companion-bar" id="companionIntroBar">
+                <div style="font-size:12.5px;color:var(--ink-2)">
+                  <strong>💡 本地伴读模式：</strong>从百度网盘下载到本地磁盘的大体积 <code>.pdf</code> 讲义真题、<code>.mp4</code> 网课或 <code>.mp3</code> 音频，点击右上角即可在浏览器内<strong>直接流式同屏打开</strong>（零上传、不占本地存储配额），边看边在右侧记笔记与抓时间戳！
+                </div>
+              </div>
+
+              <div class="companion-player-wrap hidden" id="companionPlayerWrap">
+                <div class="companion-toolbar">
+                  <div class="row tight">
+                    <span class="badge teal">本地流式伴读</span>
+                    <strong id="companionFileName" style="font-size:12.5px">—</strong>
+                  </div>
+                  <div class="row tight" id="companionMediaControls">
+                    <!-- Dynamic speed / timestamp / frame-shot / height buttons -->
+                  </div>
+                </div>
+                <div id="companionViewport"></div>
+              </div>
+
+              <!-- Ctrl+V Screenshot / Mindmap Dropzone -->
+              <div class="paste-dropzone" id="pasteDropzone" tabindex="0" title="点击此处或直接按 Ctrl+V 粘贴剪贴板截图">
+                <div class="row tight">
+                  <span style="font-size:18px">📋</span>
+                  <div>
+                    <div style="font-size:12.5px;font-weight:700;color:var(--ink)">
+                      截图/思维导图沉淀区（支持直接 <kbd>Ctrl+V</kbd> 粘贴剪贴板截图，或拖拽图片至此）
+                    </div>
+                    <div class="muted" style="font-size:11.5px">
+                      图片存入本机 IndexedDB 高容仓，不挤占 localStorage；点击任意导图支持<strong>滚轮无极缩放 + 拖拽漫游阅读</strong>。
+                    </div>
+                  </div>
+                </div>
+                <span class="badge info" id="galleryCountBadge">0 张快照</span>
+              </div>
+
+              <div class="gallery-grid" id="galleryGrid"></div>
+            </section>
+
+            <!-- SUB-SECTION 2: Material-Linked Cloze Cards -->
+            <section class="stage-section" id="secCloze">
+              <div class="section-head">
+                <h3>🧠 本资料提炼考点卡 <span class="badge warn" id="matClozeBadge">0</span></h3>
+                <div class="row tight">
+                  <button type="button" class="pv-btn xs" id="matRevealAllClozeBtn">全部揭晓/遮挡</button>
+                  <button type="button" class="pv-btn xs primary" id="addMatClozeBtn">+ 新增考点挖空卡</button>
+                </div>
+              </div>
+              <div class="list" id="matClozeList"></div>
+            </section>
+
+            <!-- SUB-SECTION 3: Material-Linked Practice Questions -->
+            <section class="stage-section" id="secQuiz">
+              <div class="section-head">
+                <h3>🎯 本资料配套自测题（严格防剧透遮挡） <span class="badge teal" id="matQuizBadge">0</span></h3>
+                <div class="row tight">
+                  <button type="button" class="pv-btn xs" id="openBatchImportQuizBtn">📥 批量粘贴导题</button>
+                  <button type="button" class="pv-btn xs primary" id="addMatQuizBtn">+ 录入单题/看图大题</button>
+                </div>
+              </div>
+              <div id="matQuizList"></div>
+            </section>
+          </div>
+        </div>
+
+        <!-- RIGHT SIDEBAR: Study Scratchpad & Selection-to-Card Crystallizer -->
+        <aside class="studio-right" aria-label="随手记与划词结晶">
+          <div class="pane-head">
+            <span class="pane-head-title">✍️ 随手记笔记</span>
+            <div class="row tight">
+              <span class="muted" style="font-size:11px" id="scratchSaveStatus">实时自动保存</span>
+              <button type="button" class="pv-btn xs ghost" id="collapseRightBtn" title="收起右侧笔记栏">◨</button>
+            </div>
+          </div>
+
+          <!-- Quick Anchor Insertion Bar -->
+          <div class="scratch-toolbar">
+            <button type="button" class="pv-btn xs" id="insPageAnchorBtn" title="插入当前页码定位锚点">+ 页码 [P.__]</button>
+            <button type="button" class="pv-btn xs" id="insTimeAnchorBtn" title="若正播放本地音视频则自动抓取当前秒数">+ 时间戳 [00:00]</button>
+            <button type="button" class="pv-btn xs" id="insKeyMarkBtn">+ ★重点</button>
+            <button type="button" class="pv-btn xs" id="insTodoMarkBtn">+ ❓待回看</button>
+          </div>
+
+          <!-- Selection-to-Card Magic Bar -->
+          <div class="crystallize-bar">
+            <span style="font-size:11.5px;font-weight:700;color:var(--amber)" id="selectionHint">
+              🪄 划选下方笔记文字可一键结晶：
+            </span>
+            <div class="row tight">
+              <button type="button" class="pv-btn xs amber" id="selToClozeBtn" title="将选中文字（或当前段落）转为考点挖空卡">
+                ✨ 转为考点挖空卡
+              </button>
+              <button type="button" class="pv-btn xs" id="selToQuizBtn" title="将选中文字转为配套自测题">
+                🎯 转为自测题
+              </button>
+            </div>
+          </div>
+
+          <div class="scratch-editor-wrap">
+            <textarea
+              id="scratchTextarea"
+              class="scratch-textarea"
+              placeholder="在此记录当前网盘讲义/网课的核心推导、易错陷阱或页码索引…&#10;&#10;• 选中任意重点句子，点击上方「✨ 转为考点挖空卡」即可生成带溯源锚点的背诵卡！&#10;• 播放本地伴读视频时，点「+ 时间戳」自动抓取当前播放秒数。"
+            ></textarea>
+          </div>
+
+          <div class="scratch-foot">
+            <span id="scratchMatName">未选择资料</span>
+            <span class="mono" id="scratchCharCount">0 字</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         MODE 2: Cloze & Active Recall Deck (考点背诵模式)
+         ================================================================== -->
+    <section class="mode-panel hidden" id="panel-cloze" aria-label="考点挖空背诵模式">
+      <div class="mode-scroll-shell">
+        <div class="mode-inner">
+          <div class="filter-ribbon">
+            <div class="row tight">
+              <div class="subtab-group" id="clozeViewToggle">
+                <button type="button" class="subtab-btn active" data-cview="card">🗂 单卡背诵</button>
+                <button type="button" class="subtab-btn" data-cview="sheet">📜 考前速刷单页</button>
+              </div>
+              <select class="filter-select" id="clozeFolderFilter" aria-label="按文件夹筛选考点"></select>
+              <select class="filter-select" id="clozeMaterialFilter" aria-label="按网盘资料筛选考点"></select>
+              <select class="filter-select" id="clozeMasteryFilter" aria-label="按掌握度筛选">
+                <option value="all">全部掌握度</option>
+                <option value="0">待背诵 / 忘了</option>
+                <option value="1">有点模糊</option>
+                <option value="2">稳稳拿捏</option>
+              </select>
+            </div>
+            <div class="row tight">
+              <label class="row tight" style="font-size:12px;cursor:pointer;user-select:none">
+                <input type="checkbox" id="autoMaskFallbackToggle" checked />
+                <span>🪄 智能遮挡无挖空卡</span>
+              </label>
+              <button type="button" class="pv-btn primary" id="clozeModeAddBtn">+ 新增考点卡</button>
+            </div>
+          </div>
+
+          <!-- Stats strip -->
+          <div class="stat-grid mb-12" id="clozeStatsGrid"></div>
+
+          <!-- Flashcard Single View -->
+          <div id="clozeFlashcardWrap"></div>
+
+          <!-- Cramming Sheet List View -->
+          <div id="clozeSheetWrap" class="hidden"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         MODE 3: Quiz & Spoiler-Protected Mode (刷题解析与错题本)
+         ================================================================== -->
+    <section class="mode-panel hidden" id="panel-quiz" aria-label="遮挡刷题与错题本">
+      <div class="mode-scroll-shell">
+        <div class="mode-inner">
+          <div class="filter-ribbon">
+            <div class="row tight">
+              <div class="subtab-group" id="quizViewToggle">
+                <button type="button" class="subtab-btn active" data-qview="single">🎯 逐题自测</button>
+                <button type="button" class="subtab-btn" data-qview="list">📋 卷面刷题</button>
+              </div>
+              <button type="button" class="pv-btn" id="wrongBookToggleBtn">📕 错题本 (<span id="wrongBookBtnCnt">0</span>)</button>
+              <select class="filter-select" id="quizFolderFilter" aria-label="按分类筛选题目"></select>
+              <select class="filter-select" id="quizMaterialFilter" aria-label="按来源资料筛选题目"></select>
+              <select class="filter-select" id="quizTypeFilter" aria-label="按题型筛选">
+                <option value="all">全部题型</option>
+                <option value="single">单选题</option>
+                <option value="multiple">多选题</option>
+                <option value="subjective">主观/看图题</option>
+              </select>
+            </div>
+            <div class="row tight">
+              <button type="button" class="pv-btn" id="quizBatchImportBtn">📥 批量导题</button>
+              <button type="button" class="pv-btn primary" id="quizAddSingleBtn">+ 录入题目</button>
+            </div>
+          </div>
+
+          <div class="stat-grid mb-12" id="quizStatsGrid"></div>
+
+          <div id="quizStageContainer"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         MODE 4: Netdisk Matrix (百度网盘链接与提取码速览矩阵)
+         ================================================================== -->
+    <section class="mode-panel hidden" id="panel-matrix" aria-label="网盘链接速览矩阵">
+      <div class="mode-scroll-shell">
+        <div class="mode-inner">
+          <div class="filter-ribbon">
+            <div class="row tight">
+              <input type="text" class="filter-select matrix-search-input" id="matrixFilterInput" placeholder="筛选资料名 / 提取码 / 网盘内路径…" />
+              <select class="filter-select" id="matrixFolderFilter" aria-label="按文件夹筛选"></select>
+              <select class="filter-select" id="matrixStatusFilter" aria-label="按状态筛选">
+                <option value="all">全部状态</option>
+                <option value="todo">待看</option>
+                <option value="doing">研习中</option>
+                <option value="done">已学完</option>
+              </select>
+            </div>
+            <div class="row tight">
+              <button type="button" class="pv-btn" id="copyAllLinksBtn">📋 批量导出当前清单</button>
+              <button type="button" class="pv-btn primary" id="matrixAddBtn">+ 智能录入网盘资料</button>
+            </div>
+          </div>
+
+          <div class="matrix-table-wrap">
+            <table class="matrix-table">
+              <thead>
+                <tr>
+                  <th>资料名称 & 格式</th>
+                  <th>所属分类</th>
+                  <th>网盘内路径 & 研习定位</th>
+                  <th>提取码</th>
+                  <th>沉淀资产</th>
+                  <th>状态</th>
+                  <th style="text-align:right">快捷操作</th>
+                </tr>
+              </thead>
+              <tbody id="matrixTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ====================================================================
+       MODAL 1: Baidu Netdisk Smart Parser & Material Editor
+       ==================================================================== -->
+  <div class="modal-backdrop hidden" id="materialModal" role="dialog" aria-modal="true" aria-labelledby="matModalTitle">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h2 id="matModalTitle">智能录入百度网盘备考资料</h2>
+        <button type="button" class="pv-btn xs ghost" data-close-modal="materialModal">✕ 关闭</button>
+      </div>
+      <div class="modal-body">
+        <!-- Smart Paste Box (shown when adding or on demand) -->
+        <div id="smartPasteSection" style="background:var(--surface-warm);border:1px solid var(--line-strong);border-radius:12px;padding:12px 14px;margin-bottom:14px">
+          <div class="row spread mb-8">
+            <label for="rawSharePasteInput" style="font-size:12.5px;font-weight:750;color:var(--pan-blue)">
+              ⚡ 粘贴百度网盘分享口令（支持单条自动填表，或一次粘贴多条链接批量入库！）
+            </label>
+            <div class="row tight">
+              <button type="button" class="pv-btn xs" id="fillDemoShareTextBtn">填入多条示例口令体验</button>
+              <button type="button" class="pv-btn xs cobalt" id="runSmartParseBtn">智能识别解析</button>
+            </div>
+          </div>
+          <textarea
+            id="rawSharePasteInput"
+            style="width:100%;min-height:84px;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:12.5px;background:#fff;resize:vertical"
+            placeholder="示例1：通过网盘分享的文件：2027高数强化讲义.pdf 链接: https://pan.baidu.com/s/1AbCdEfGhIjKlMnOpQrStUv 提取码: 88a9 --来自百度网盘超级会员V6的分享&#10;示例2：https://pan.baidu.com/s/1xyz987654?pwd=k9p2 线性代数思维导图合集（可多行粘贴多条！）"
+          ></textarea>
+
+          <!-- Batch Preview Queue when >= 2 links detected -->
+          <div class="hidden mt-12" id="batchParsedBox">
+            <div class="row spread mb-8">
+              <span class="badge info" id="batchParsedCountBadge">已识别 0 条网盘分享</span>
+              <div class="row tight">
+                <span class="muted" style="font-size:12px">批量归入分类：</span>
+                <select class="filter-select" id="batchTargetFolderSelect"></select>
+                <button type="button" class="pv-btn xs primary" id="confirmBatchSaveBtn">一键批量入库</button>
+              </div>
+            </div>
+            <div class="list" id="batchParsedList" style="max-height:200px;overflow-y:auto"></div>
+          </div>
+        </div>
+
+        <!-- Single Material Form -->
+        <div id="singleMaterialForm">
+          <div class="grid-2">
+            <div class="field">
+              <label for="matTitleInput">资料标题 *</label>
+              <input type="text" id="matTitleInput" placeholder="如：2027张宇高数强化讲义.pdf" />
+            </div>
+            <div class="field">
+              <label for="matFolderSelect">所属分类夹</label>
+              <select id="matFolderSelect"></select>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="matUrlInput">百度网盘分享链接 (或网盘目录链接)</label>
+              <input type="url" id="matUrlInput" placeholder="https://pan.baidu.com/s/1..." />
+            </div>
+            <div class="grid-2" style="gap:8px">
+              <div class="field">
+                <label for="matPwdInput">提取码 (4位)</label>
+                <input type="text" id="matPwdInput" class="mono" maxlength="12" placeholder="如 88a9" />
+              </div>
+              <div class="field">
+                <label for="matTypeSelect">资料类型</label>
+                <select id="matTypeSelect">
+                  <option value="pdf">📄 PDF 讲义/真题</option>
+                  <option value="video">🎬 视频/音频网课</option>
+                  <option value="image">🗺️ 思维导图/图片</option>
+                  <option value="folder">📦 综合网盘资料包</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="matInnerPathInput">网盘内定位路径（防迷路面包屑）</label>
+              <input type="text" id="matInnerPathInput" class="mono" placeholder="如：/02-强化班/第04讲-微分中值定理.mp4" />
+            </div>
+            <div class="grid-2" style="gap:8px">
+              <div class="field">
+                <label for="matProgressModalInput">当前学习定位</label>
+                <input type="text" id="matProgressModalInput" class="mono" placeholder="如 P.042 / 180" />
+              </div>
+              <div class="field">
+                <label for="matStatusModalSelect">学习状态</label>
+                <select id="matStatusModalSelect">
+                  <option value="todo">待看</option>
+                  <option value="doing">研习中</option>
+                  <option value="done">已学完</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="field" style="margin-bottom:0">
+            <label for="matTagsInput">标签（用空格或逗号分隔）</label>
+            <input type="text" id="matTagsInput" placeholder="如：高数强化 中值定理 必考大题" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="pv-btn" data-close-modal="materialModal">取消</button>
+        <button type="button" class="pv-btn primary" id="saveMaterialBtn">保存资料入舱</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 2: Folder Create / Rename Modal
+       ==================================================================== -->
+  <div class="modal-backdrop hidden" id="folderModal" role="dialog" aria-modal="true" aria-labelledby="folderModalTitle">
+    <div class="modal-card" style="max-width:440px">
+      <div class="modal-head">
+        <h2 id="folderModalTitle">新建资料分类夹</h2>
+        <button type="button" class="pv-btn xs ghost" data-close-modal="folderModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="folderNameInput">分类夹名称 *</label>
+          <input type="text" id="folderNameInput" placeholder="如：高等数学强化 / 历年真题卷" />
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <label for="folderParentSelect">上级目录（可选，支持层级目录树）</label>
+          <select id="folderParentSelect"></select>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="pv-btn" data-close-modal="folderModal">取消</button>
+        <button type="button" class="pv-btn primary" id="saveFolderBtn">保存分类夹</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 3: Cloze Card Create / Edit Modal
+       ==================================================================== -->
+  <div class="modal-backdrop hidden" id="clozeModal" role="dialog" aria-modal="true" aria-labelledby="clozeModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="clozeModalTitle">新增考点挖空背诵卡</h2>
+        <button type="button" class="pv-btn xs ghost" data-close-modal="clozeModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="grid-2">
+          <div class="field">
+            <label for="clozeTitleInput">考点标题 *</label>
+            <input type="text" id="clozeTitleInput" placeholder="如：罗尔定理三大条件与辅助函数构造" />
+          </div>
+          <div class="field">
+            <label for="clozeSourceMatSelect">绑定溯源网盘资料</label>
+            <select id="clozeSourceMatSelect"></select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="clozeAnchorInput">资料内页码/时间戳锚点</label>
+            <input type="text" id="clozeAnchorInput" class="mono" placeholder="如 P.042 或 EP08 · 24:15" />
+          </div>
+          <div class="field">
+            <label for="clozeTagsInput">考点标签</label>
+            <input type="text" id="clozeTagsInput" placeholder="如：中值定理 核心公式" />
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:0">
+          <div class="row spread">
+            <label for="clozeContentInput">考点正文（用 <code>{{关键词}}</code> 标记挖空；也可选中文字点右侧按钮一键挖空）</label>
+            <div class="row tight">
+              <button type="button" class="pv-btn xs amber" id="wrapSelectionClozeBtn">选中文字设为 {{挖空}}</button>
+              <button type="button" class="pv-btn xs" id="autoSuggestClozeBtn">智能推荐挖空</button>
+            </div>
+          </div>
+          <textarea id="clozeContentInput" style="min-height:140px;font-family:var(--font-serif);font-size:15px" placeholder="例如：欲证 f'(ξ) + k·f(ξ) = 0，应构造辅助函数 {{F(x) = e^(kx)·f(x)}}，并在闭区间上验证 {{罗尔定理}} 的三个条件。"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="pv-btn" data-close-modal="clozeModal">取消</button>
+        <button type="button" class="pv-btn primary" id="saveClozeBtn">保存考点卡</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 4: Single Question Editor Modal (MCQ / Multiple / Subjective + Screenshot)
+       ==================================================================== -->
+  <div class="modal-backdrop hidden" id="quizModal" role="dialog" aria-modal="true" aria-labelledby="quizModalTitle">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h2 id="quizModalTitle">录入配套自测题 / 看图真题</h2>
+        <button type="button" class="pv-btn xs ghost" data-close-modal="quizModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="grid-2">
+          <div class="field">
+            <label for="qTypeSelect">题型</label>
+            <select id="qTypeSelect">
+              <option value="single">单选题</option>
+              <option value="multiple">多选题</option>
+              <option value="subjective">主观题 / 计算证明大题 / 看图题</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="qSourceMatSelect">绑定溯源网盘资料</label>
+            <select id="qSourceMatSelect"></select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="qAnchorInput">页码/讲次定位</label>
+            <input type="text" id="qAnchorInput" class="mono" placeholder="如 真题卷 P.06 第18题" />
+          </div>
+          <div class="field" id="qChoiceAnswerField">
+            <label for="qAnswerInput">标准答案（单选如 B，多选如 ACD）</label>
+            <input type="text" id="qAnswerInput" class="mono" placeholder="如 B 或 ACD" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="row spread">
+            <label for="qStemInput">题干内容（支持直接在此弹窗按 <kbd>Ctrl+V</kbd> 粘贴拍题照/公式截图作为题干附图！）</label>
+            <label class="pv-btn xs" for="qStemImgInput" style="cursor:pointer">+ 上传题干截图</label>
+            <input type="file" id="qStemImgInput" accept="image/*" class="hidden" />
+          </div>
+          <textarea id="qStemInput" style="min-height:90px;font-family:var(--font-serif);font-size:15px" placeholder="输入题干文字，或上传/粘贴真题截图…"></textarea>
+          <div id="qStemImgPreviewWrap" class="hidden mt-8">
+            <div class="row tight">
+              <img id="qStemImgPreview" src="" alt="题干附图预览" style="max-height:110px;border-radius:8px;border:1px solid var(--line)" />
+              <button type="button" class="pv-btn xs danger" id="removeQStemImgBtn">移除附图</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="qOptionsEditorBox" class="field">
+          <label for="qOptionsTextarea">选项列表（每行一个选项，如 <code>A. 选项内容</code>）</label>
+          <textarea id="qOptionsTextarea" style="min-height:105px" placeholder="A. 选项一&#10;B. 选项二&#10;C. 选项三&#10;D. 选项四"></textarea>
+        </div>
+
+        <div class="field" style="margin-bottom:0">
+          <label for="qExplainInput">答案详解与破题关键（刷题时默认严格隐藏，点击揭晓后展示）</label>
+          <textarea id="qExplainInput" style="min-height:100px" placeholder="输入标准答案推导步骤、易错点辨析…"></textarea>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="pv-btn" data-close-modal="quizModal">取消</button>
+        <button type="button" class="pv-btn primary" id="saveQuizBtn">保存题目</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 5: Batch Text Question Parser Modal
+       ==================================================================== -->
+  <div class="modal-backdrop hidden" id="batchQuizModal" role="dialog" aria-modal="true" aria-labelledby="batchQuizTitle">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h2 id="batchQuizTitle">📥 批量粘贴文本导题（自动识别单选/多选/主观题与解析）</h2>
+        <button type="button" class="pv-btn xs ghost" data-close-modal="batchQuizModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="grid-2">
+          <div class="field">
+            <label for="batchQuizMatSelect">统一绑定到网盘资料</label>
+            <select id="batchQuizMatSelect"></select>
+          </div>
+          <div class="field">
+            <label for="batchQuizAnchorInput">来源章节/页码备注（可选）</label>
+            <input type="text" id="batchQuizAnchorInput" placeholder="如：强化通关1000题 · 第三章" />
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:8px">
+          <div class="row spread">
+            <label for="batchQuizRawInput">粘贴题目文本</label>
+            <button type="button" class="pv-btn xs" id="fillSampleBatchQuizBtn">填入标准格式示例</button>
+          </div>
+          <textarea
+            id="batchQuizRawInput"
+            style="min-height:210px;font-size:13px"
+            placeholder="支持标准格式，多题用题号分隔：&#10;1. 在虚拟页式存储管理中，会发生 Belady 异常的页面置换算法是（ ）&#10;A. OPT 最佳置换算法&#10;B. FIFO 先进先出算法&#10;C. LRU 最近最久未使用算法&#10;D. CLOCK 时钟算法&#10;答案：B&#10;解析：只有 FIFO 队列类算法会出现分配物理块增多而缺页率反升的 Belady 异常。&#10;&#10;2. 设 A 为 n 阶实对称矩阵，则 A 正定的充要条件包括（ ）&#10;A. A 的全部特征值大于 0&#10;B. A 的各阶顺序主子式均大于 0&#10;C. 行列式 |A| > 0&#10;D. 存在可逆矩阵 C 使 A = C^T C&#10;答案：ABD&#10;解析：|A|>0 只是必要非充分条件。"
+          ></textarea>
+        </div>
+        <div class="muted" id="batchQuizPreviewHint">输入后点击「解析并批量入库」即可自动拆分题干、选项、答案与解析。</div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="pv-btn" data-close-modal="batchQuizModal">取消</button>
+        <button type="button" class="pv-btn primary" id="confirmBatchQuizImportBtn">解析并批量导入题库</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 6: Backup, Export/Import & Demo Data Settings
+       ==================================================================== -->
+  <div class="modal-backdrop hidden" id="backupModal" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="backupModalTitle">本地存储、完整备份与示例数据管理</h2>
+        <button type="button" class="pv-btn xs ghost" data-close-modal="backupModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="list">
+          <div class="list-item">
+            <h3 style="margin:0 0 6px;font-size:14px">📦 完整离线包导出 / 导入（含 IndexedDB 导图与截屏图片）</h3>
+            <p class="muted" style="margin:0 0 10px;font-size:12.5px">
+              结构化索引存储在 <code>localStorage["exam_pan_vault"]</code>（与「备考指挥中心」全局备份自动兼容）；粘贴的高清截图存储在 <code>IndexedDB</code>。此处导出的 JSON 会同时内嵌全部高清截图数据，跨设备迁移零丢失。
+            </p>
+            <div class="row tight">
+              <button type="button" class="pv-btn primary" id="exportFullVaultBtn">⬇ 导出完整研习台备份 (.json)</button>
+              <label class="pv-btn" for="importFullVaultInput" style="cursor:pointer">⬆ 导入恢复备份 (.json)</label>
+              <input type="file" id="importFullVaultInput" accept=".json,application/json" class="hidden" />
+            </div>
+          </div>
+
+          <div class="list-item">
+            <h3 style="margin:0 0 6px;font-size:14px">🌱 示例演示空间管理</h3>
+            <p class="muted" style="margin:0 0 10px;font-size:12.5px">
+              可随时清空示例数据开启纯净研习舱，或在需要时恢复内置考研高数/线代/408演示样本。
+            </p>
+            <div class="row tight">
+              <button type="button" class="pv-btn danger" id="modalClearAllBtn">🧹 清空全部数据（开启纯净仓）</button>
+              <button type="button" class="pv-btn amber" id="modalRestoreSeedBtn">↺ 恢复内置示例演示数据</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="pv-btn" data-close-modal="backupModal">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL 7: Ctrl+K Global Cross-Layer Search Command Palette
+       ==================================================================== -->
+  <div class="modal-backdrop hidden" id="searchModal" role="dialog" aria-modal="true" aria-label="全局搜索面板">
+    <div class="modal-card wide" style="align-self:flex-start;margin-top:6vh">
+      <div class="cmd-input-row">
+        <span style="font-size:18px">🔍</span>
+        <input
+          type="text"
+          id="globalSearchInput"
+          placeholder="搜索网盘资料名、提取码、网盘内路径、随手记、挖空考点或真题解析…"
+          autocomplete="off"
+        />
+        <kbd>ESC</kbd>
+      </div>
+      <div class="cmd-results" id="globalSearchResults"></div>
+      <div class="modal-foot" style="justify-content:space-between;font-size:11.5px;color:var(--muted)">
+        <span>跨 4 层实时检索：📁 网盘资料 · 📝 随手记 · 🧠 考点卡 · 🎯 题库与错题</span>
+        <span><kbd>↑</kbd> <kbd>↓</kbd> 选择 · <kbd>Enter</kbd> 直达溯源位置</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       Zoom / Pan High-Definition Mindmap & Handout Lightbox
+       ==================================================================== -->
+  <div class="lightbox-overlay hidden" id="lightboxOverlay" role="dialog" aria-modal="true" aria-label="高清导图漫游查看器">
+    <div class="lightbox-topbar">
+      <div class="row tight">
+        <strong id="lbCaption" style="font-size:13.5px">导图预览</strong>
+        <span class="badge teal" id="lbIndexBadge">1 / 1</span>
+      </div>
+      <div class="row tight">
+        <button type="button" class="pv-btn xs" id="lbPrevBtn">◀ 上一张</button>
+        <button type="button" class="pv-btn xs" id="lbZoomOutBtn">－ 缩小</button>
+        <span class="mono" id="lbScaleText" style="font-size:12px;min-width:48px;text-align:center">100%</span>
+        <button type="button" class="pv-btn xs" id="lbZoomInBtn">＋ 放大</button>
+        <button type="button" class="pv-btn xs" id="lbResetBtn">1:1 复位</button>
+        <button type="button" class="pv-btn xs" id="lbRotateBtn">↻ 旋转90°</button>
+        <button type="button" class="pv-btn xs" id="lbNextBtn">下一张 ▶</button>
+        <button type="button" class="pv-btn xs danger" id="lbCloseBtn">✕ 关闭 (Esc)</button>
+      </div>
+    </div>
+    <div class="lightbox-stage" id="lightboxStage">
+      <img id="lightboxImg" src="" alt="高清学习快照" />
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL: Mount Local Downloaded Folder
+       ==================================================================== -->
+  <div class="modal-backdrop hidden" id="mountFolderModal" role="dialog" aria-modal="true" aria-labelledby="mountModalTitle">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <h2 id="mountModalTitle">📂 一键挂载本地网盘下载文件夹（直接内嵌阅读 PDF / Word / 视频 / 图片）</h2>
+        <button type="button" class="pv-btn xs ghost" data-close-modal="mountFolderModal">✕ 关闭</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted mb-12" style="font-size:13px">
+          从百度网盘下载到电脑的资料包文件夹，复制文件夹地址粘到下方，即可批量建好列表——点任意 PDF、Word 试卷、视频或图片都能<strong>直接在网页正中间阅读</strong>，无需上传、不占浏览器空间！
+        </p>
+        <div class="field">
+          <label for="mountFolderPathInput">本地文件夹路径（可直接带引号粘贴）</label>
+          <div class="row tight">
+            <input type="text" id="mountFolderPathInput" class="grow" placeholder="例如：D:\edge\福建投资集团笔试参考资料\1-企业文化与战略" />
+            <button type="button" class="pv-btn cobalt" id="scanLocalFolderBtn">🔍 扫描文件夹</button>
+          </div>
+        </div>
+        <div id="mountPreviewBox" class="hidden mt-12">
+          <div class="row spread mb-8">
+            <span class="badge teal" id="mountCountBadge">扫描到 0 个可读文件</span>
+            <div class="row tight">
+              <span class="muted" style="font-size:12px">归入分类夹名称：</span>
+              <input type="text" id="mountTargetFolderName" style="width:220px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;font-size:12.5px" />
+              <button type="button" class="pv-btn primary" id="confirmMountFolderBtn">⚡ 一键挂载入库</button>
+            </div>
+          </div>
+          <div class="list" id="mountFileList" style="max-height:260px;overflow-y:auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       MODAL: Mobile / iPad LAN Connect & Sync Guide
+       ==================================================================== -->
+  <div class="modal-backdrop hidden" id="mobileSyncModal" role="dialog" aria-modal="true" aria-labelledby="mobileSyncTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="mobileSyncTitle">📱 手机 / iPad 跨端同步使用指南</h2>
+        <button type="button" class="pv-btn xs ghost" data-close-modal="mobileSyncModal">✕ 关闭</button>
+      </div>
+      <div class="modal-body">
+        <div style="background:var(--surface-warm);border:1px solid var(--line-strong);border-radius:12px;padding:14px;margin-bottom:14px">
+          <div class="row spread mb-8">
+            <strong style="font-size:13.5px;color:var(--accent)">🌐 方案一：永久在线随身版（不开电脑 · 5G/Wi-Fi 随时用！）</strong>
+            <span class="badge teal">GitHub Pages</span>
+          </div>
+          <p class="muted" style="font-size:12.5px;margin:0 0 10px">
+            出门在外无需开电脑，手机或 iPad 直接打开下方永久网址即可看 5 套真题原卷、背挖空卡、刷 329 道题（进度自动保存在当前手机/iPad 浏览器内）：
+          </p>
+          <div class="row tight">
+            <input type="text" id="ghPagesUrlInput" readonly class="grow mono" style="padding:9px 12px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;font-size:12.5px;font-weight:700;color:var(--accent)" value="https://kakaxiao70-max.github.io/exam-tools/10-pan-vault/" />
+            <button type="button" class="pv-btn primary" id="copyGhUrlBtn">📋 复制在线网址</button>
+          </div>
+          <p class="muted mt-8" style="font-size:12px;margin-bottom:0">
+            💡 <strong>iPad / iPhone 变桌面独立 App</strong>：用 Safari 打开上面网址 → 点「分享 ⬆️ → 添加到主屏幕」，即可全屏离线式刷题！
+          </p>
+        </div>
+
+        <div style="border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px">
+          <div class="row spread mb-8">
+            <strong style="font-size:13.5px">🏠 方案二：家里同 Wi-Fi 电脑实时接力版</strong>
+            <span class="badge ok">双向同步</span>
+          </div>
+          <p class="muted" style="font-size:12px;margin:0 0 8px">
+            在家里电脑开着 <code>start.bat</code> 时，连同一 Wi-Fi 打开下方局域网地址可与电脑双向同步做题进度：
+          </p>
+          <div class="row tight">
+            <input type="text" id="lanMobileUrlInput" readonly class="grow mono" style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:12.5px;color:var(--pan-blue)" value="仅在本地运行 start.bat 时可用" />
+            <button type="button" class="pv-btn cobalt" id="copyLanUrlBtn">复制局域网地址</button>
+          </div>
+        </div>
+
+        <div class="row spread">
+          <span class="muted" style="font-size:12px">切换设备后会自动拉取最新进度，也可手动刷新：</span>
+          <button type="button" class="pv-btn primary" id="manualPullSyncBtn">🔄 立即同步最新进度</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/seed-data.js"></script>
+  <script src="assets/fjtz-pack.js"></script>
+  <script src="assets/pan-vault.js"></script>
+</body>
+</html>
