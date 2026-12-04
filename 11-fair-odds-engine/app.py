@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 import importlib
 import io
 from pathlib import Path
@@ -23,6 +23,31 @@ ENGINE_ROOT = Path(__file__).resolve().parent
 if str(ENGINE_ROOT) not in sys.path:
     sys.path.insert(0, str(ENGINE_ROOT))
 
+BJT_TZ = timezone(timedelta(hours=8))
+
+
+def to_bjt_aware(dt: datetime) -> datetime:
+    """将任意 datetime 规范化为北京时间 (UTC+8)；naive 时间默认视为北京时间。"""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=BJT_TZ)
+    return dt.astimezone(BJT_TZ)
+
+
+# 若 Streamlit Cloud 热重载复用旧进程，先按依赖顺序刷新已加载的底层模块，避免旧缓存引发 ImportError
+for _stale_mod in (
+    "src.data.schema",
+    "src.data.sporttery_realtime",
+    "src.data.leisu_guide",
+    "src.data.understat_xg",
+    "src.backtest.bet_ledger",
+    "src.engine_service",
+):
+    if _stale_mod in sys.modules:
+        try:
+            importlib.reload(sys.modules[_stale_mod])
+        except Exception:
+            pass
+
 from src.backtest.bet_ledger import BetLedgerStore  # noqa: E402
 from src.data.odds_autofill import (  # noqa: E402
     ParsedOddsBundle,
@@ -32,7 +57,6 @@ from src.data.odds_autofill import (  # noqa: E402
     parse_pasted_odds_text,
     save_odds_api_key,
 )
-from src.data.schema import BJT_TZ, to_bjt_aware  # noqa: E402
 from src.data.sporttery_realtime import MAINSTREAM_TOURNAMENT_CATEGORIES, UpcomingFixture  # noqa: E402
 from src.data.squad_valuation import get_national_squad_value_meur  # noqa: E402
 from src.data.understat_xg import UnderstatXGClient  # noqa: E402
@@ -67,7 +91,7 @@ st.set_page_config(
 
 
 @st.cache_resource
-def get_pricing_service(_ver: int = 10) -> FairOddsPricingService:
+def get_pricing_service(_ver: int = 11) -> FairOddsPricingService:
     """热重载底层子模块并初始化精算服务，使正在运行的 Streamlit 进程无需重启黑窗口即可热更新全部新功能。"""
     for mod_name in (
         "src.data.schema",
@@ -89,7 +113,7 @@ def get_pricing_service(_ver: int = 10) -> FairOddsPricingService:
 
 
 @st.cache_data(ttl=180)
-def cached_today_upcoming(_ver: int = 10) -> list[UpcomingFixture]:
+def cached_today_upcoming(_ver: int = 11) -> list[UpcomingFixture]:
     """缓存 3 分钟的今日全球实时待赛列表（中国体彩 + 雷速推荐页 + 近36h归档 + 半全场HAFU）。"""
     return get_pricing_service().fetch_today_upcoming(include_leisu=True)
 
