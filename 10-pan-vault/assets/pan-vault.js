@@ -316,53 +316,59 @@
   }
 
   function mergeBuiltinExamPacks(targetState) {
-    const pack = window.FJTZ_EXAM_PACK;
-    if (!pack || !pack.packId || !Array.isArray(pack.materials)) return false;
+    const packs = [window.FJTZ_EXAM_PACK, window.FJTZ_INVEST_PACK].filter(
+      (p) => p && p.packId && Array.isArray(p.materials)
+    );
+    if (!packs.length) return false;
     targetState.importedPacks = Array.isArray(targetState.importedPacks) ? targetState.importedPacks : [];
 
-    // Always backfill staticUrl onto already-imported pack materials so GitHub Pages & LAN both work
-    const staticMap = new Map(pack.materials.map((pm) => [pm.id, pm.staticUrl || '']));
-    let patchedStatic = false;
-    (targetState.materials || []).forEach((m) => {
-      const sUrl = staticMap.get(m.id);
-      if (sUrl && m.staticUrl !== sUrl) {
-        m.staticUrl = sUrl;
-        patchedStatic = true;
+    let changed = false;
+    packs.forEach((pack) => {
+      const staticMap = new Map(pack.materials.map((pm) => [pm.id, pm.staticUrl || '']));
+      (targetState.materials || []).forEach((m) => {
+        const sUrl = staticMap.get(m.id);
+        if (sUrl && m.staticUrl !== sUrl) {
+          m.staticUrl = sUrl;
+          changed = true;
+        }
+      });
+
+      if (targetState.importedPacks.includes(pack.packId)) return;
+
+      if (pack.folder && !targetState.folders.some((f) => f.id === pack.folder.id)) {
+        targetState.folders.unshift({ ...pack.folder });
       }
+      const existingMatIds = new Set(targetState.materials.map((m) => m.id));
+      pack.materials.forEach((m) => {
+        if (!existingMatIds.has(m.id)) {
+          targetState.materials.push({ ...m });
+        }
+      });
+      const existingClozeIds = new Set(targetState.clozeCards.map((c) => c.id));
+      (pack.clozeCards || []).forEach((c) => {
+        if (!existingClozeIds.has(c.id)) {
+          targetState.clozeCards.push({ ...c });
+        }
+      });
+      const existingQIds = new Set(targetState.questions.map((q) => q.id));
+      (pack.questions || []).forEach((q) => {
+        if (!existingQIds.has(q.id)) {
+          targetState.questions.push({ ...q });
+        }
+      });
+
+      targetState.importedPacks.push(pack.packId);
+      targetState.isSeedWorkspace = false;
+      targetState.seedBannerDismissed = true;
+      targetState.ui.selectedFolderId = pack.folder ? pack.folder.id : 'all';
+      if (pack.materials[0]) {
+        targetState.ui.selectedMaterialId = pack.materials[0].id;
+      }
+      targetState._savedAt = Date.now();
+      changed = true;
     });
 
-    if (targetState.importedPacks.includes(pack.packId)) return patchedStatic;
-
-    if (pack.folder && !targetState.folders.some((f) => f.id === pack.folder.id)) {
-      targetState.folders.unshift({ ...pack.folder });
-    }
-    const existingMatIds = new Set(targetState.materials.map((m) => m.id));
-    pack.materials.forEach((m) => {
-      if (!existingMatIds.has(m.id)) {
-        targetState.materials.push({ ...m });
-      }
-    });
-    const existingClozeIds = new Set(targetState.clozeCards.map((c) => c.id));
-    (pack.clozeCards || []).forEach((c) => {
-      if (!existingClozeIds.has(c.id)) {
-        targetState.clozeCards.push({ ...c });
-      }
-    });
-    const existingQIds = new Set(targetState.questions.map((q) => q.id));
-    (pack.questions || []).forEach((q) => {
-      if (!existingQIds.has(q.id)) {
-        targetState.questions.push({ ...q });
-      }
-    });
-
-    targetState.importedPacks.push(pack.packId);
-    targetState.isSeedWorkspace = false;
-    targetState.seedBannerDismissed = true;
-    targetState.ui.selectedFolderId = pack.folder ? pack.folder.id : 'all';
-    if (pack.materials[0]) {
-      targetState.ui.selectedMaterialId = pack.materials[0].id;
-    }
-    return true;
+    return changed;
   }
 
   function loadInitialState() {
