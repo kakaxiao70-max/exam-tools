@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import date, datetime, timedelta, timezone
 import importlib
 import io
@@ -45,13 +46,17 @@ def _pick_preferred_fixture(fixtures: list, home_team: str, away_team: str):
     return max(cands, key=lambda f: to_bjt_aware(f.kickoff_time))
 
 
-# 若 Streamlit Cloud 热重载复用旧进程，先按依赖顺序刷新已加载的底层模块，避免旧缓存引发 ImportError
+# 若 Streamlit Cloud 热重载复用旧进程，先按依赖顺序刷新已加载的底层模块，避免旧缓存引发 ImportError 或类对象不一致
 for _stale_mod in (
     "src.data.schema",
     "src.data.sporttery_realtime",
     "src.data.leisu_guide",
+    "src.data.odds_autofill",
     "src.data.understat_xg",
+    "src.models.lineup_adjuster",
     "src.backtest.bet_ledger",
+    "src.pricing.htft",
+    "src.pricing.inplay_scenario",
     "src.engine_service",
 ):
     if _stale_mod in sys.modules:
@@ -103,31 +108,23 @@ st.set_page_config(
 
 
 @st.cache_resource
-def get_pricing_service(_ver: int = 12) -> FairOddsPricingService:
-    """热重载底层子模块并初始化精算服务，使正在运行的 Streamlit 进程无需重启黑窗口即可热更新全部新功能。"""
-    for mod_name in (
-        "src.data.schema",
-        "src.data.sporttery_realtime",
-        "src.data.leisu_guide",
-        "src.data.odds_autofill",
-        "src.data.understat_xg",
-        "src.models.lineup_adjuster",
-        "src.backtest.bet_ledger",
-        "src.pricing.htft",
-        "src.pricing.inplay_scenario",
-        "src.engine_service",
-    ):
-        if mod_name in sys.modules:
-            importlib.reload(sys.modules[mod_name])
-    from src.engine_service import FairOddsPricingService as FreshService
-
-    return FreshService(ENGINE_ROOT / "data")
+def get_pricing_service(_ver: int = 14) -> FairOddsPricingService:
+    """初始化精算服务（版本键联动刷新，避免热重载后旧服务持有过期类引用）。"""
+    return FairOddsPricingService(ENGINE_ROOT / "data")
 
 
 @st.cache_data(ttl=180)
-def cached_today_upcoming(_ver: int = 13) -> list[UpcomingFixture]:
+def _cached_today_upcoming_dicts(_ver: int = 14) -> list[dict]:
+    """以纯基础字典列表缓存今日全球实时待赛列表，彻底杜绝热重载后 dataclass Pickle 序列化报错。"""
+    return [asdict(f) for f in get_pricing_service().fetch_today_upcoming(include_leisu=True)]
+
+
+def cached_today_upcoming() -> list[UpcomingFixture]:
     """缓存 3 分钟的今日全球实时待赛列表（中国体彩 + 雷速推荐页 + 近36h归档 + 半全场HAFU）。"""
-    return get_pricing_service().fetch_today_upcoming(include_leisu=True)
+    return [UpcomingFixture(**row) for row in _cached_today_upcoming_dicts()]
+
+
+cached_today_upcoming.clear = _cached_today_upcoming_dicts.clear  # type: ignore[attr-defined]
 
 
 def render_score_heatmap(matrix: np.ndarray, home_team: str, away_team: str) -> go.Figure:
