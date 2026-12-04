@@ -204,6 +204,29 @@ class FairOddsPricingService:
             "ledger_settled": settle_stats["settled"],
         }
 
+    def sync_recent_finished_and_settle(self, days_back: int = 7) -> dict[str, int]:
+        """轻量级账本专用同步：极速拉取近 N 天刚完场赛果入库并立即自动批改所有待开奖注单。"""
+        fresh = self._rt_collector.fetch_finished_matches(days_back=days_back, include_live_finished=True)
+        upserted = 0
+        if fresh:
+            with FairOddsStore(self.db_path) as store:
+                upserted = store.upsert_matches(fresh)
+            self._fitted_leagues.pop("GLOBAL_CLUB", None)
+            self._fitted_leagues.pop("GLOBAL_INTL", None)
+            self._asof_replay_cache.clear()
+
+        with BetLedgerStore(self.db_path) as ledger:
+            clv_updated = ledger.refresh_closing_odds_from_live_cache(self.data_dir)
+            settle_stats = ledger.auto_settle_pending_bets()
+
+        return {
+            "fetched_fresh": len(fresh),
+            "upserted": upserted,
+            "clv_updated": clv_updated,
+            "checked": settle_stats["checked"],
+            "settled": settle_stats["settled"],
+        }
+
     def _merge_with_rolling_archive(
         self,
         fresh_fixtures: list[UpcomingFixture],

@@ -241,6 +241,29 @@ def test_bet_ledger_five_state_settlement_and_clv_audit(tmp_path: Path) -> None:
         # taken 1.98 vs closing 1.80 -> CLV = +10.0%
         assert summary.avg_clv_pct == 10.0
 
+        # 3. 验证手动录比分结算（东京FC vs 川崎前锋 主-0.75 @ 1.88, 完场 1:0 -> HALF_WIN 赢半 +110.0）
+        b2 = ldg.record_bet(
+            kickoff_time=datetime(2026, 12, 4, 17, 30),
+            league_pool="GLOBAL_CLUB",
+            competition="日职",
+            home_team="东京FC",
+            away_team="川崎前锋",
+            market="ah",
+            selection_code="home",
+            selection_label="主队 -0.75",
+            line=-0.75,
+            model_prob=0.62,
+            fair_odds=1.29,
+            taken_odds=1.88,
+            stake=250.0,
+        )
+        assert ldg.settle_bet_by_score(b2, home_goals=1, away_goals=0) is True
+        df_b2 = ldg.list_dataframe()
+        row_b2 = df_b2[df_b2["bet_id"] == b2].iloc[0]
+        assert row_b2["status"] == "HALF_WIN"
+        assert float(row_b2["pnl"]) == 110.0
+        assert row_b2["final_score"] == "1:0"
+
 
 def test_beijing_timezone_upcoming_filter_strictly_drops_started_matches(monkeypatch, tmp_path: Path) -> None:
     """验证即使服务器处于 UTC 时区，『仅未开球』也严格按北京时间 (UTC+8) 过滤掉已开赛/完场场次。"""

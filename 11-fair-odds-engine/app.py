@@ -91,7 +91,7 @@ st.set_page_config(
 
 
 @st.cache_resource
-def get_pricing_service(_ver: int = 11) -> FairOddsPricingService:
+def get_pricing_service(_ver: int = 12) -> FairOddsPricingService:
     """热重载底层子模块并初始化精算服务，使正在运行的 Streamlit 进程无需重启黑窗口即可热更新全部新功能。"""
     for mod_name in (
         "src.data.schema",
@@ -113,7 +113,7 @@ def get_pricing_service(_ver: int = 11) -> FairOddsPricingService:
 
 
 @st.cache_data(ttl=180)
-def cached_today_upcoming(_ver: int = 11) -> list[UpcomingFixture]:
+def cached_today_upcoming(_ver: int = 12) -> list[UpcomingFixture]:
     """缓存 3 分钟的今日全球实时待赛列表（中国体彩 + 雷速推荐页 + 近36h归档 + 半全场HAFU）。"""
     return get_pricing_service().fetch_today_upcoming(include_leisu=True)
 
@@ -1453,12 +1453,19 @@ with tab_ledger:
     with BetLedgerStore(service.db_path) as ledger_ui:
         act_c1, act_c2, act_c3 = st.columns([1.3, 1.1, 1.0])
         with act_c1:
-            if st.button(":material/fact_check: 立即扫描完场比分自动批改红黑 & 刷新平博收盘 CLV", type="primary", width="stretch"):
-                clv_cnt = ledger_ui.refresh_closing_odds_from_live_cache(ENGINE_ROOT / "data")
-                st_res = ledger_ui.auto_settle_pending_bets()
-                st.success(
-                    f"自动审计完成：检查待赛单 {st_res['checked']} 笔 → 新批改完场 **{st_res['settled']}** 笔 ｜ 刷新临场收盘 CLV **{clv_cnt}** 笔！"
-                )
+            if st.button(":material/fact_check: 立即拉取完场比分自动批改红黑 & 刷新平博收盘 CLV", type="primary", width="stretch"):
+                with st.spinner("正在拉取最新完场赛果并核对账本注单..."):
+                    sync_res = service.sync_recent_finished_and_settle(days_back=7)
+                if sync_res["fetched_fresh"] == 0:
+                    st.warning(
+                        f"已扫描本地完场库（检查待赛单 {sync_res['checked']} 笔 → 新批改 **{sync_res['settled']}** 笔 ｜ 刷新 CLV **{sync_res['clv_updated']}** 笔）。"
+                        "云端节点本次未从体彩网关拉取到新完场赛果，如比赛已结束可在下方「手动录比分结算 / 补录收盘赔率」直接输入比分一键批改！"
+                    )
+                else:
+                    st.success(
+                        f"已同步最新完场 {sync_res['fetched_fresh']} 场 → 检查待赛单 {sync_res['checked']} 笔 → "
+                        f"新批改完场 **{sync_res['settled']}** 笔 ｜ 刷新临场收盘 CLV **{sync_res['clv_updated']}** 笔！"
+                    )
 
         ldg_summary = ledger_ui.get_summary()
         ldg_df = ledger_ui.list_dataframe()
@@ -1602,11 +1609,23 @@ with tab_ledger:
             with st.container(border=True):
                 st.dataframe(disp_ldg, width="stretch", hide_index=True, alt="实盘追踪账本明细全表", key="tab_ledger_main_table")
 
-            with st.expander("手动补录临场收盘赔率算 CLV / 删除测试注单", expanded=False):
-                m_c1, m_c2, m_c3, m_c4 = st.columns([1.2, 1.0, 1.0, 1.0], vertical_alignment="bottom")
+            with st.expander("手动录比分结算 / 补录临场收盘赔率算 CLV / 删除测试注单", expanded=False):
                 id_options = [int(x) for x in ldg_df["bet_id"].tolist()]
-                with m_c1:
+                ms_c1, ms_c2, ms_c3, ms_c4 = st.columns([1.2, 0.8, 0.8, 1.2], vertical_alignment="bottom")
+                with ms_c1:
                     sel_bid = st.selectbox("选择注单号 (#ID)", options=id_options, key="ldg_edit_id")
+                with ms_c2:
+                    man_hg = st.number_input("主队全场进球", min_value=0, max_value=20, value=1, step=1, key="ldg_man_hg")
+                with ms_c3:
+                    man_ag = st.number_input("客队全场进球", min_value=0, max_value=20, value=0, step=1, key="ldg_man_ag")
+                with ms_c4:
+                    if st.button("✅ 按录入比分立即结算红黑", type="primary", width="stretch", key="ldg_man_settle_btn"):
+                        if ledger_ui.settle_bet_by_score(sel_bid, int(man_hg), int(man_ag)):
+                            st.rerun()
+                        else:
+                            st.warning("该注单玩法暂不支持仅凭全场比分自动结算（如半全场需含半场比分）")
+
+                m_c2, m_c3, m_c4 = st.columns([1.2, 1.0, 1.0], vertical_alignment="bottom")
                 with m_c2:
                     man_close = st.number_input("临场收盘十进制赔率", min_value=1.01, value=1.90, step=0.02, format="%.2f", key="ldg_man_close")
                 with m_c3:

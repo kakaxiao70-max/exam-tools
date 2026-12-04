@@ -297,6 +297,46 @@ class BetLedgerStore:
         self._conn.execute("DELETE FROM bet_ledger WHERE bet_id = ?", (int(bet_id),))
         self._conn.commit()
 
+    def settle_bet_by_score(
+        self,
+        bet_id: int,
+        home_goals: int,
+        away_goals: int,
+        ht_home_goals: int | None = None,
+        ht_away_goals: int | None = None,
+    ) -> bool:
+        """按手动录入的完场比分直接计算红黑与盈亏并更新账本。"""
+        row = self._conn.execute("SELECT * FROM bet_ledger WHERE bet_id = ?", (int(bet_id),)).fetchone()
+        if row is None:
+            return False
+        res = settle_single_bet(
+            market=row["market"],
+            selection_code=row["selection_code"],
+            line=row["line"],
+            taken_odds=float(row["taken_odds"]),
+            stake=float(row["stake"]),
+            home_goals=int(home_goals),
+            away_goals=int(away_goals),
+            ht_home_goals=ht_home_goals,
+            ht_away_goals=ht_away_goals,
+        )
+        if res is None:
+            return False
+        pnl, status_str = res
+        ft_str = f"{int(home_goals)}:{int(away_goals)}"
+        ht_str = f"{int(ht_home_goals)}:{int(ht_away_goals)}" if (ht_home_goals is not None and ht_away_goals is not None) else None
+        now_str = bjt_now_naive().strftime("%Y-%m-%dT%H:%M:%S")
+        self._conn.execute(
+            """
+            UPDATE bet_ledger
+            SET status = ?, pnl = ?, final_score = ?, ht_score = ?, settled_at = ?
+            WHERE bet_id = ?
+            """,
+            (status_str, pnl, ft_str, ht_str, now_str, int(bet_id)),
+        )
+        self._conn.commit()
+        return True
+
     def auto_settle_pending_bets(self) -> dict[str, int]:
         """扫描所有 `PENDING` 待结算注单，跨库（含中英双语队名自动桥接）匹配完场比分并自动批改红黑！"""
         pendings = self._conn.execute("SELECT * FROM bet_ledger WHERE status = 'PENDING'").fetchall()

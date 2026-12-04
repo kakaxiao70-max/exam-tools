@@ -197,6 +197,7 @@ SPORTTERY_CN_TO_FD_EN: dict[str, str] = {
     "浦和红钻": "Urawa Reds",
     "东京绿茵": "Tokyo Verdy",
     "FC东京": "FC Tokyo",
+    "东京FC": "FC Tokyo",
     "大阪樱花": "Cerezo Osaka",
     "名古屋鲸八": "Nagoya Grampus",
     "福冈黄蜂": "Avispa Fukuoka",
