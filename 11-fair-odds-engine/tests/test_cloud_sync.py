@@ -1,0 +1,205 @@
+from __future__ import annotations
+
+from datetime import datetime
+import json
+from pathlib import Path
+import sys
+from typing import Any
+
+ENGINE_ROOT = Path(__file__).resolve().parents[1]
+if str(ENGINE_ROOT) not in sys.path:
+    sys.path.insert(0, str(ENGINE_ROOT))
+
+from src.backtest.bet_ledger import BetLedgerStore
+from src.backtest import cloud_sync
+from src.data.odds_autofill import load_saved_odds_api_key, save_odds_api_key
+
+
+class _FakeResponse:
+    def __init__(self, status_code: int, payload: Any):
+        self.status_code = status_code
+        self._payload = payload
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
+    def json(self) -> Any:
+        return self._payload
+
+
+class _FakeGistServer:
+    """In-memory mock of GitHub Gist API for testing bidirectional cloud sync."""
+
+    def __init__(self) -> None:
+        self.gists: dict[str, dict[str, Any]] = {}
+        self.seq = 0
+
+    def install(self, monkeypatch) -> None:
+        def fake_get(url: str, headers=None, timeout=10):
+            if url.startswith(f"{cloud_sync.GIST_API_BASE}?"):
+                return _FakeResponse(200, list(self.gists.values()))
+            gid = url.rsplit("/", 1)[-1]
+            if gid not in self.gists:
+                return _FakeResponse(404, {"message": "Not Found"})
+            return _FakeResponse(200, self.gists[gid])
+
+        def fake_post(url: str, headers=None, json=None, timeout=10):
+            self.seq += 1
+            gid = f"mock_gist_{self.seq}"
+            obj = {
+                "id": gid,
+                "description": (json or {}).get("description", ""),
+                "public": (json or {}).get("public", False),
+                "files": {
+                    k: {"content": v["content"]}
+                    for k, v in ((json or {}).get("files") or {}).items()
+                },
+            }
+            self.gists[gid] = obj
+            return _FakeResponse(201, obj)
+
+        def fake_patch(url: str, headers=None, json=None, timeout=10):
+            gid = url.rsplit("/", 1)[-1]
+            if gid not in self.gists:
+                return _FakeResponse(404, {"message": "Not Found"})
+            for k, v in ((json or {}).get("files") or {}).items():
+                self.gists[gid]["files"][k] = {"content": v["content"]}
+            return _FakeResponse(200, self.gists[gid])
+
+        monkeypatch.setattr(cloud_sync.requests, "get", fake_get)
+        monkeypatch.setattr(cloud_sync.requests, "post", fake_post)
+        monkeypatch.setattr(cloud_sync.requests, "patch", fake_patch)
+
+
+def test_cloud_sync_creates_gist_and_restores_after_container_reset(tmp_path, monkeypatch) -> None:
+    server = _FakeGistServer()
+    server.install(monkeypatch)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_test_token_123")
+    monkeypatch.delenv("GITHUB_GIST_ID", raising=False)
+
+    # Container 1: record bets + save API key + push to cloud
+    c1_data = tmp_path / "c1" / "data"
+    c1_db = c1_data / "fair_odds.db"
+    save_odds_api_key(c1_data, "odds_secret_xyz")
+    with BetLedgerStore(c1_db, cloud_sync=True) as store:
+        bid = store.record_bet(
+            kickoff_time=datetime(2026, 12, 5, 20, 0),
+            league_pool="E0",
+            competition="英超",
+            home_team="阿森纳",
+            away_team="切尔西",
+            market="ah",
+            selection_code="home",
+            selection_label="主队 -0.5",
+            line=-0.5,
+            model_prob=0.58,
+            fair_odds=1.72,
+            taken_odds=1.92,
+            stake=250.0,
+            notes="云端测试单",
+        )
+        store.settle_bet_by_score(bid, 2, 0)
+        store.update_closing_odds(bid, 1.85)
+    assert cloud_sync.push_api_key_to_cloud(c1_data, "odds_secret_xyz") is True
+
+    # Verify private gist was auto-created
+    assert len(server.gists) == 1
+    gist_obj = next(iter(server.gists.values()))
+    assert gist_obj["public"] is False
+
+    # Container 2 (simulates Streamlit Cloud wipe/redeploy): empty DB, no local config
+    c2_data = tmp_path / "c2" / "data"
+    c2_db = c2_data / "fair_odds.db"
+    res = cloud_sync.pull_and_merge_from_cloud(c2_db, c2_data)
+    assert res["ok"] is True
+    assert res["inserted_from_cloud"] == 1
+    assert res["api_key_restored"] is True
+    assert load_saved_odds_api_key(c2_data) == "odds_secret_xyz"
+
+    with BetLedgerStore(c2_db) as store2:
+        df = store2.list_dataframe()
+        assert len(df) == 1
+        row = df.iloc[0]
+        assert row["home_team"] == "阿森纳"
+        assert row["status"] == "WIN"
+        assert float(row["pnl"]) == 230.0
+        assert float(row["closing_odds"]) == 1.85
+
+
+def test_cloud_sync_delete_tombstone_and_readd(tmp_path, monkeypatch) -> None:
+    server = _FakeGistServer()
+    server.install(monkeypatch)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_test_token_456")
+
+    c1_data = tmp_path / "c1" / "data"
+    c1_db = c1_data / "fair_odds.db"
+    with BetLedgerStore(c1_db, cloud_sync=True) as store:
+        bid = store.record_bet(
+            kickoff_time=datetime(2026, 12, 6, 18, 0),
+            league_pool="D1",
+            competition="德甲",
+            home_team="拜仁慕尼黑",
+            away_team="多特蒙德",
+            market="1x2",
+            selection_code="H",
+            selection_label="主胜",
+            line=None,
+            model_prob=0.62,
+            fair_odds=1.61,
+            taken_odds=1.75,
+            stake=100.0,
+        )
+        # Delete bet in C1
+        store.delete_bet(bid)
+
+    # Container 2 starts with an older local DB that still had the deleted bet
+    c2_data = tmp_path / "c2" / "data"
+    c2_db = c2_data / "fair_odds.db"
+    with BetLedgerStore(c2_db, cloud_sync=False) as old_store:
+        old_store.record_bet(
+            kickoff_time=datetime(2026, 12, 6, 18, 0),
+            league_pool="D1",
+            competition="德甲",
+            home_team="拜仁慕尼黑",
+            away_team="多特蒙德",
+            market="1x2",
+            selection_code="H",
+            selection_label="主胜",
+            line=None,
+            model_prob=0.62,
+            fair_odds=1.61,
+            taken_odds=1.75,
+            stake=100.0,
+        )
+
+    res = cloud_sync.pull_and_merge_from_cloud(c2_db, c2_data)
+    assert res["ok"] is True
+    assert res["deleted_from_cloud"] == 1
+    with BetLedgerStore(c2_db) as s2:
+        assert s2.list_dataframe().empty
+
+    # Re-adding the same bet later clears tombstone and persists
+    with BetLedgerStore(c2_db, cloud_sync=True) as s2:
+        s2.record_bet(
+            kickoff_time=datetime(2026, 12, 6, 18, 0),
+            league_pool="D1",
+            competition="德甲",
+            home_team="拜仁慕尼黑",
+            away_team="多特蒙德",
+            market="1x2",
+            selection_code="H",
+            selection_label="主胜",
+            line=None,
+            model_prob=0.62,
+            fair_odds=1.61,
+            taken_odds=1.80,
+            stake=150.0,
+        )
+
+    c3_data = tmp_path / "c3" / "data"
+    c3_db = c3_data / "fair_odds.db"
+    res3 = cloud_sync.pull_and_merge_from_cloud(c3_db, c3_data)
+    assert res3["inserted_from_cloud"] == 1

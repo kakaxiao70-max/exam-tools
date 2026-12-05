@@ -188,7 +188,7 @@ class FairOddsPricingService:
 
         xg_sync = enrich_global_club_from_local_pools(self.db_path, persist_to_db=True)
         overseas_cnt = 0
-        with BetLedgerStore(self.db_path) as ledger:
+        with BetLedgerStore(self.db_path, cloud_sync=True) as ledger:
             ledger.refresh_closing_odds_from_live_cache(self.data_dir)
             settle_stats = ledger.auto_settle_pending_bets()
             rem_pending = ledger.list_pending_dicts()
@@ -205,7 +205,7 @@ class FairOddsPricingService:
                 overseas_cnt = len(overseas_recs)
                 with FairOddsStore(self.db_path) as store:
                     upserted += store.upsert_matches(overseas_recs)
-                with BetLedgerStore(self.db_path) as ledger:
+                with BetLedgerStore(self.db_path, cloud_sync=True) as ledger:
                     s2 = ledger.auto_settle_pending_bets()
                     settle_stats["settled"] += s2["settled"]
 
@@ -235,7 +235,7 @@ class FairOddsPricingService:
             self._fitted_leagues.pop("GLOBAL_INTL", None)
             self._asof_replay_cache.clear()
 
-        with BetLedgerStore(self.db_path) as ledger:
+        with BetLedgerStore(self.db_path, cloud_sync=True) as ledger:
             clv_updated = ledger.refresh_closing_odds_from_live_cache(self.data_dir)
             settle_stats = ledger.auto_settle_pending_bets()
             rem_pending = ledger.list_pending_dicts()
@@ -254,7 +254,7 @@ class FairOddsPricingService:
                 self._fitted_leagues.pop("GLOBAL_CLUB", None)
                 self._fitted_leagues.pop("GLOBAL_INTL", None)
                 self._asof_replay_cache.clear()
-                with BetLedgerStore(self.db_path) as ledger:
+                with BetLedgerStore(self.db_path, cloud_sync=True) as ledger:
                     s2 = ledger.auto_settle_pending_bets()
                     settle_stats["settled"] += s2["settled"]
 
@@ -456,7 +456,7 @@ class FairOddsPricingService:
         with FairOddsStore(self.db_path) as store:
             n = store.upsert_matches(all_recs)
         enrich_global_club_from_local_pools(self.db_path, persist_to_db=True)
-        with BetLedgerStore(self.db_path) as ledger:
+        with BetLedgerStore(self.db_path, cloud_sync=True) as ledger:
             ledger.auto_settle_pending_bets()
         self._fitted_leagues.pop(league, None)
         self._fitted_leagues.pop("GLOBAL_CLUB", None)

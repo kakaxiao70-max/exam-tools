@@ -177,14 +177,23 @@ def settle_single_bet(
 class BetLedgerStore:
     """SQLite 实盘账本持久化与 CLV 审计仓储。"""
 
-    def __init__(self, db_path: str | Path):
+    def __init__(self, db_path: str | Path, cloud_sync: bool = False):
         self.db_path = Path(db_path)
+        self.cloud_sync = cloud_sync
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(self.db_path), timeout=30.0, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA busy_timeout = 30000")
         self._conn.executescript(LEDGER_SCHEMA_SQL)
         self._conn.commit()
+
+    def sync_to_cloud(self) -> bool:
+        """显式将当前账本同步到云端私有 Gist（仅在启用云同步时生效）。"""
+        if not self.cloud_sync:
+            return False
+        from .cloud_sync import push_ledger_to_cloud
+
+        return push_ledger_to_cloud(self.db_path, self.db_path.parent)
 
     def close(self) -> None:
         self._conn.close()
@@ -212,6 +221,7 @@ class BetLedgerStore:
         stake: float,
         notes: str = "",
         overwrite_if_pending: bool = True,
+        sync_cloud: bool = True,
     ) -> int:
         """记录单笔实盘/模拟注单，返回 `bet_id`。同场同玩法同盘口若仍未结算则平滑更新赔率与注额。"""
         ln_val = _parse_line_value(line)
@@ -246,6 +256,8 @@ class BetLedgerStore:
                     ),
                 )
                 self._conn.commit()
+                if sync_cloud:
+                    self.sync_to_cloud()
             return int(existing["bet_id"])
 
         cur = self._conn.execute(
@@ -277,6 +289,12 @@ class BetLedgerStore:
             ),
         )
         self._conn.commit()
+        if self.cloud_sync:
+            from .cloud_sync import clear_local_deleted_key
+
+            clear_local_deleted_key(self.db_path.parent, m_key)
+            if sync_cloud:
+                self.sync_to_cloud()
         return int(cur.lastrowid or 0)
 
     def update_closing_odds(self, bet_id: int, closing_odds: float) -> None:
@@ -293,10 +311,17 @@ class BetLedgerStore:
             (round(float(closing_odds), 3), clv_pct, bet_id),
         )
         self._conn.commit()
+        self.sync_to_cloud()
 
     def delete_bet(self, bet_id: int) -> None:
+        row = self._conn.execute("SELECT match_key FROM bet_ledger WHERE bet_id = ?", (int(bet_id),)).fetchone()
         self._conn.execute("DELETE FROM bet_ledger WHERE bet_id = ?", (int(bet_id),))
         self._conn.commit()
+        if self.cloud_sync and row is not None:
+            from .cloud_sync import record_local_deleted_key
+
+            record_local_deleted_key(self.db_path.parent, str(row["match_key"]))
+            self.sync_to_cloud()
 
     def settle_bet_by_score(
         self,
@@ -336,6 +361,7 @@ class BetLedgerStore:
             (status_str, pnl, ft_str, ht_str, now_str, int(bet_id)),
         )
         self._conn.commit()
+        self.sync_to_cloud()
         return True
 
     def auto_settle_pending_bets(self) -> dict[str, int]:
@@ -442,6 +468,7 @@ class BetLedgerStore:
 
         if settled_cnt > 0:
             self._conn.commit()
+            self.sync_to_cloud()
         return {"checked": len(pendings), "settled": settled_cnt}
 
     def refresh_closing_odds_from_live_cache(self, data_dir: str | Path) -> int:
@@ -495,6 +522,7 @@ class BetLedgerStore:
 
         if updated > 0:
             self._conn.commit()
+            self.sync_to_cloud()
         return updated
 
     def list_pending_dicts(self) -> list[dict[str, Any]]:
@@ -606,6 +634,7 @@ class BetLedgerStore:
 
         if inserted > 0:
             self._conn.commit()
+            self.sync_to_cloud()
         return {"inserted": inserted, "skipped": skipped}
 
     def list_dataframe(self) -> pd.DataFrame:

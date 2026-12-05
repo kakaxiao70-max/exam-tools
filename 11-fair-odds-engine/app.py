@@ -55,6 +55,7 @@ for _stale_mod in (
     "src.data.understat_xg",
     "src.data.overseas_scores",
     "src.models.lineup_adjuster",
+    "src.backtest.cloud_sync",
     "src.backtest.bet_ledger",
     "src.pricing.htft",
     "src.pricing.inplay_scenario",
@@ -67,6 +68,12 @@ for _stale_mod in (
             pass
 
 from src.backtest.bet_ledger import BetLedgerStore  # noqa: E402
+from src.backtest.cloud_sync import (  # noqa: E402
+    pull_and_merge_from_cloud,
+    push_api_key_to_cloud,
+    resolve_cloud_sync_config,
+    save_cloud_sync_credentials,
+)
 from src.data.odds_autofill import (  # noqa: E402
     ParsedOddsBundle,
     TheOddsAPIClient,
@@ -162,6 +169,14 @@ def render_score_heatmap(matrix: np.ndarray, home_team: str, away_team: str) -> 
 
 
 service = get_pricing_service()
+
+if not st.session_state.get("_cloud_sync_bootstrapped"):
+    st.session_state["_cloud_sync_bootstrapped"] = True
+    try:
+        _cs_res = pull_and_merge_from_cloud(service.db_path, service.data_dir)
+        st.session_state["_cloud_sync_status"] = _cs_res
+    except Exception as _cs_exc:
+        st.session_state["_cloud_sync_status"] = {"ok": False, "enabled": True, "error": str(_cs_exc)}
 
 
 def apply_odds_bundle_to_session(b: ParsedOddsBundle) -> None:
@@ -281,7 +296,67 @@ with st.sidebar:
         ).strip()
         if st.button("保存 API Key 到本地", width="stretch"):
             save_odds_api_key(ENGINE_ROOT / "data", odds_api_key)
-            st.success("API Key 已加密保存在本地数据目录，下次启动自动生效！")
+            _synced_key = push_api_key_to_cloud(ENGINE_ROOT / "data", odds_api_key)
+            if _synced_key:
+                st.success("API Key 已保存在本地并同步至云端私有 Gist，下次重启自动恢复！")
+            else:
+                st.success("API Key 已保存在当前容器；若要云端休眠/重部署永久不掉，建议写入 Streamlit Secrets！")
+
+    _cs_cfg = resolve_cloud_sync_config(ENGINE_ROOT / "data")
+    with st.expander("云端永久同步设置 (GitHub 私有 Gist)", expanded=not _cs_cfg.is_enabled):
+        if _cs_cfg.is_enabled:
+            st.success(
+                f"已开启云端永久同步（来源：`{_cs_cfg.source}`"
+                + (f" ｜ Gist：`{_cs_cfg.gist_id[:8]}…`" if _cs_cfg.gist_id else " ｜ 自动创建私有 Gist")
+                + "）"
+            )
+            _cs_last = st.session_state.get("_cloud_sync_status") or {}
+            if _cs_last.get("error"):
+                st.warning(f"上次云端同步异常：{_cs_last['error']}")
+            if st.button(":material/cloud_done: 立即双向同步云端账本与 Key", width="stretch", key="sb_cloud_sync_now"):
+                try:
+                    _cs_now = pull_and_merge_from_cloud(service.db_path, service.data_dir)
+                    st.session_state["_cloud_sync_status"] = _cs_now
+                    st.success(
+                        f"云端同步完成！当前账本共 {_cs_now.get('total_bets', 0)} 单"
+                        f"（云端拉取 +{_cs_now.get('inserted_from_cloud', 0)} 单）"
+                    )
+                    st.rerun()
+                except Exception as _exc:
+                    st.error(f"云端同步失败：{_exc}")
+        else:
+            st.caption(
+                "在 Streamlit Cloud 右下角 **Manage app → ⋮ → Settings → Secrets** 填入以下两行，即可让平博 Key 与实盘注单永久不丢失："
+            )
+            st.code(
+                'THE_ODDS_API_KEY = "你的TheOddsAPIKey"\n'
+                'GITHUB_TOKEN = "你的GitHub_PAT(勾选gist权限)"',
+                language="toml",
+            )
+            _in_tok = st.text_input(
+                "或在此临时填入 GitHub Token (仅当前容器有效)",
+                type="password",
+                placeholder="ghp_... / github_pat_...",
+                key="sb_gist_tok_input",
+            ).strip()
+            _in_gid = st.text_input(
+                "可选：指定 Gist ID (留空自动创建私有 Gist)",
+                value="",
+                placeholder="留空自动管理",
+                key="sb_gist_id_input",
+            ).strip()
+            if st.button("启用云端私有 Gist 同步", width="stretch", key="sb_gist_save_btn"):
+                if not _in_tok:
+                    st.warning("请先填入 GitHub Token（需具备 gist 读写权限）")
+                else:
+                    save_cloud_sync_credentials(ENGINE_ROOT / "data", _in_tok, _in_gid)
+                    try:
+                        _cs_now = pull_and_merge_from_cloud(service.db_path, service.data_dir)
+                        st.session_state["_cloud_sync_status"] = _cs_now
+                        st.success(f"云端同步已激活并完成合并（共 {_cs_now.get('total_bets', 0)} 单）！")
+                        st.rerun()
+                    except Exception as _exc:
+                        st.error(f"GitHub Gist 连接失败：{_exc}")
 
     with st.expander("按需同步五大联赛 Understat 单场真实 xG 外部源", expanded=False):
         st.caption("本地已默认开启五大联赛跨库射门质量 NPxG 注入；网络畅通时可额外拉取 Understat 赛季单场 xG 缓存。")
@@ -376,7 +451,7 @@ with tab_live:
                 else:
                     with st.spinner(f"正在定向拉取 {sorted(smart_sync_comps)} 平博实时欧赔+亚盘+大小球..."):
                         sync_res = odds_client_live.sync_competitions_batch(smart_sync_comps, force_refresh=True)
-                        with BetLedgerStore(service.db_path) as _ldg:
+                        with BetLedgerStore(service.db_path, cloud_sync=True) as _ldg:
                             _clv_upd = _ldg.refresh_closing_odds_from_live_cache(ENGINE_ROOT / "data")
                     st.success(
                         f"已定向同步 {len(sync_res['synced_sport_keys'])} 个联赛（覆盖 {sync_res['total_events']} 场 | 同步刷新账本收盘 CLV {_clv_upd} 单）| 剩余免费额度：{sync_res['remaining']}/500"
@@ -569,7 +644,7 @@ with tab_live:
                     width="stretch",
                     disabled=(len(ledger_batch_candidates) == 0),
                 ):
-                    with BetLedgerStore(service.db_path) as ldg_store:
+                    with BetLedgerStore(service.db_path, cloud_sync=True) as ldg_store:
                         for cand in ledger_batch_candidates:
                             op = cand["opp"]  # type: ignore[assignment]
                             ldg_store.record_bet(
@@ -587,7 +662,9 @@ with tab_live:
                                 taken_odds=float(op["当前市场赔率"]),  # type: ignore[index]
                                 stake=float(op["建议注额"]),  # type: ignore[index]
                                 notes=str(cand["notes"]),
+                                sync_cloud=False,
                             )
+                        ldg_store.sync_to_cloud()
                     st.success(f"已将 {len(ledger_batch_candidates)} 笔未开球高置信正 EV 买点锁存入『实盘账本与 CLV 审计』！次日点实时同步即可自动批改红黑。")
 
             if st.session_state.get("_sent_tab2_notice"):
@@ -674,7 +751,7 @@ with tab_live:
                                         width="stretch",
                                         key="tab1_rec_single_btn",
                                     ):
-                                        with BetLedgerStore(service.db_path) as ldg_s1:
+                                        with BetLedgerStore(service.db_path, cloud_sync=True) as ldg_s1:
                                             ldg_s1.record_bet(
                                                 kickoff_time=fx_sel.kickoff_time,
                                                 league_pool=fx_sel.pool_code,
@@ -1145,7 +1222,7 @@ with tab_single:
                     if st.button(":material/bookmark_add: 锁存记入实盘账本", type="primary", width="stretch", key="tab2_rec_btn"):
                         ko_dt = matched_today_fx.kickoff_time if matched_today_fx else datetime.now(BJT_TZ).replace(tzinfo=None, microsecond=0)
                         comp_tag = matched_today_fx.competition if matched_today_fx else (sub_comp if not str(sub_comp).startswith("全部") else league_code)
-                        with BetLedgerStore(service.db_path) as ldg_t2:
+                        with BetLedgerStore(service.db_path, cloud_sync=True) as ldg_t2:
                             ldg_t2.record_bet(
                                 kickoff_time=ko_dt,
                                 league_pool=league_code,
@@ -1495,11 +1572,17 @@ with tab_ledger:
         else:
             st.success(tab4_sync_msg[1])
 
-    st.caption(
-        "云端提示：Streamlit Cloud 每次更新代码或休眠重启后会重置临时容器磁盘，重要注单建议点击上方『导出完整实盘审计账本 CSV』保存，重启后可在下方一键导入恢复。"
-    )
+    _cs_tab4_cfg = resolve_cloud_sync_config(ENGINE_ROOT / "data")
+    if _cs_tab4_cfg.is_enabled:
+        st.caption(
+            "☁️ 云端永久同步已开启（GitHub 私有 Gist）：新增注单、红黑结算与平博 API Key 均自动双向备份，容器休眠或更新代码不丢失！"
+        )
+    else:
+        st.caption(
+            "云端提示：Streamlit Cloud 每次更新代码或休眠重启后会重置临时容器磁盘。建议在左侧展开『云端永久同步设置』或写入 Streamlit Secrets 开启永久同步，也可导出 CSV 备份。"
+        )
 
-    with BetLedgerStore(service.db_path) as ledger_ui:
+    with BetLedgerStore(service.db_path, cloud_sync=True) as ledger_ui:
         ldg_summary = ledger_ui.get_summary()
         ldg_df = ledger_ui.list_dataframe()
 
