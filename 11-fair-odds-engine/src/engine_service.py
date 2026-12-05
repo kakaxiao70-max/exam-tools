@@ -501,7 +501,12 @@ class FairOddsPricingService:
     def ensure_league_ready(self, league: str = "E0") -> dict[str, Any]:
         """按你我对齐的『联赛 vs 国家队大赛双套精算配置表』拟合指定赛事库。"""
         if league in self._fitted_leagues:
-            return self._fitted_leagues[league]
+            with FairOddsStore(self.db_path) as store:
+                cur_cnt = store.count(league)
+            if cur_cnt == self._fitted_leagues[league].get("matches_count"):
+                return self._fitted_leagues[league]
+            self._fitted_leagues.pop(league, None)
+            self._asof_replay_cache.clear()
 
         with FairOddsStore(self.db_path) as store:
             min_needed = 40 if league == "GLOBAL_INTL" else 150
