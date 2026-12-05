@@ -1,0 +1,4535 @@
+{
+  "packId": "fjtz_zhaoan_pv_v1",
+  "packTitle": "福建诏安闽投光伏发电有限公司 · 生产管理部运检人员岗笔试与考点全解析包",
+  "folder": {
+    "id": "fld_fjtz_zhaoan_pv",
+    "name": "福建投资集团 · 诏安闽投光伏运检",
+    "parentId": ""
+  },
+  "materials": [
+    {
+      "id": "mat_za_pv_exam1",
+      "title": "诏安闽投光伏 · 运检人员岗笔试（一）（考生回忆汇编 · 含解析）",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "resourceType": "pdf",
+      "shareUrl": "",
+      "pwd": "",
+      "innerPath": "福建诏安闽投光伏发电有限公司｜生产管理部运检人员岗/福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试（考生回忆汇编）.docx",
+      "staticUrl": "papers/zhaoan_pv_exam1.html",
+      "localFilePath": "D:\\edge\\【批量下载】福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试\\福建投资集团\\福建诏安闽投光伏发电有限公司｜生产管理部运检人员岗\\福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试（考生回忆汇编）.docx",
+      "progress": "全卷 38 题",
+      "status": "todo",
+      "starred": true,
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "含案例简答"
+      ],
+      "notes": "🔥 满分100分（单选20 + 多选10 + 判断5 + 简答2 + 案例分析1），覆盖光生伏特效应、水面巡检、热斑、绝缘阻抗低、厂用电率/等效利用小时计算及10kV集电线路/箱变停电检修两票布置。文末答案已做防剧透折叠！",
+      "gallery": [],
+      "updatedAt": 1796449999000
+    },
+    {
+      "id": "mat_za_pv_exam2",
+      "title": "诏安闽投光伏 · 运检人员岗笔试（二）（考生回忆汇编 · 含解析）",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "resourceType": "pdf",
+      "shareUrl": "",
+      "pwd": "",
+      "innerPath": "福建诏安闽投光伏发电有限公司｜生产管理部运检人员岗/福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试二（考生回忆汇编）.docx",
+      "staticUrl": "papers/zhaoan_pv_exam2.html",
+      "localFilePath": "D:\\edge\\【批量下载】福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试\\福建投资集团\\福建诏安闽投光伏发电有限公司｜生产管理部运检人员岗\\福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试二（考生回忆汇编）.docx",
+      "progress": "全卷 38 题",
+      "status": "todo",
+      "starred": true,
+      "tags": [
+        "笔试二",
+        "两票三制",
+        "含案例简答"
+      ],
+      "notes": "📌 满分100分（38题），重点考察热斑与PID衰减、油浸箱变油位偏低轻瓦斯告警、停送电顺序、工作票「三种人」、有限空间作业及台风暴雨外包违章案例处置。",
+      "gallery": [],
+      "updatedAt": 1796449998000
+    },
+    {
+      "id": "mat_za_pv_exam3",
+      "title": "诏安闽投光伏 · 运检人员岗笔试（三）（考生回忆汇编 · 含解析）",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "resourceType": "pdf",
+      "shareUrl": "",
+      "pwd": "",
+      "innerPath": "福建诏安闽投光伏发电有限公司｜生产管理部运检人员岗/福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试三（考生回忆汇编）.docx",
+      "staticUrl": "papers/zhaoan_pv_exam3.html",
+      "localFilePath": "D:\\edge\\【批量下载】福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试\\福建投资集团\\福建诏安闽投光伏发电有限公司｜生产管理部运检人员岗\\福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试三（考生回忆汇编）.docx",
+      "progress": "全卷 38 题",
+      "status": "todo",
+      "starred": true,
+      "tags": [
+        "笔试三",
+        "防汛防台",
+        "含案例简答"
+      ],
+      "notes": "📌 满分100分（38题），聚焦设备可利用率计算、季度综合厂用电率核算、防误闭锁管理、箱变停电检修全流程及台风预警外包清淤违章案例。",
+      "gallery": [],
+      "updatedAt": 1796449997000
+    },
+    {
+      "id": "mat_za_pv_exam4",
+      "title": "诏安闽投光伏 · 运检人员岗笔试（四）（考生回忆汇编 · 含解析）",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "resourceType": "pdf",
+      "shareUrl": "",
+      "pwd": "",
+      "innerPath": "福建诏安闽投光伏发电有限公司｜生产管理部运检人员岗/福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试四（考生回忆汇编）.docx",
+      "staticUrl": "papers/zhaoan_pv_exam4.html",
+      "localFilePath": "D:\\edge\\【批量下载】福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试\\福建投资集团\\福建诏安闽投光伏发电有限公司｜生产管理部运检人员岗\\福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试四（考生回忆汇编）.docx",
+      "progress": "全卷 38 题",
+      "status": "todo",
+      "starred": true,
+      "tags": [
+        "笔试四",
+        "指标核算",
+        "含案例简答"
+      ],
+      "notes": "📌 满分100分（38题），聚焦公文成文日期、备件管理、逆变器发电量与关口表差值核实闭环、2号箱变渗油停电安全措施及暴雨后缺陷误记/电量失真整改案例。",
+      "gallery": [],
+      "updatedAt": 1796449996000
+    },
+    {
+      "id": "mat_za_pv_highfreq60",
+      "title": "诏安闽投光伏 · 运检人员岗精选高频汇编（60条全梳理）",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "resourceType": "pdf",
+      "shareUrl": "",
+      "pwd": "",
+      "innerPath": "福建诏安闽投光伏发电有限公司｜生产管理部运检人员岗/福建诏安闽投光伏发电有限公司生产管理部运检人员岗精选高频汇编（60条）.docx",
+      "staticUrl": "papers/zhaoan_pv_highfreq60.html",
+      "localFilePath": "D:\\edge\\【批量下载】福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试\\福建投资集团\\福建诏安闽投光伏发电有限公司｜生产管理部运检人员岗\\福建诏安闽投光伏发电有限公司生产管理部运检人员岗精选高频汇编（60条）.docx",
+      "progress": "7大模块 · 60条",
+      "status": "todo",
+      "starred": true,
+      "tags": [
+        "高频60条",
+        "答题模板",
+        "考前30分钟"
+      ],
+      "notes": "⭐ 考前冲刺核心清单！含七大模块共60条：岗位高频速记15条 + 单位行业背景7条 + 流程制度规范10条 + 常见题型5条 + 主观题答题模板5条 + 易错易混点6条 + 考前30分钟必看12条。已全部提炼为「② 考点背诵」挖空卡！",
+      "gallery": [],
+      "updatedAt": 1796449995000
+    },
+    {
+      "id": "mat_za_pv_culture",
+      "title": "诏安闽投光伏 · 企业文化整理版（备考辅助版 · 含8题自测）",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "resourceType": "pdf",
+      "shareUrl": "",
+      "pwd": "",
+      "innerPath": "福建诏安闽投光伏发电有限公司｜生产管理部运检人员岗/福建诏安闽投光伏发电有限公司企业文化整理版（备考辅助版）.docx",
+      "staticUrl": "papers/zhaoan_pv_culture.html",
+      "localFilePath": "D:\\edge\\【批量下载】福建诏安闽投光伏发电有限公司生产管理部运检人员岗笔试\\福建投资集团\\福建诏安闽投光伏发电有限公司｜生产管理部运检人员岗\\福建诏安闽投光伏发电有限公司企业文化整理版（备考辅助版）.docx",
+      "progress": "10大模块 · 8题",
+      "status": "todo",
+      "starred": false,
+      "tags": [
+        "企业文化",
+        "中闽能源",
+        "渔光互补"
+      ],
+      "notes": "📖 梳理福建投资集团权属中闽能源控股的诏安闽投光伏公司定位、诏安四都80MW渔光互补项目背景、十大文化导向及8道防剧透企业文化选择题。",
+      "gallery": [],
+      "updatedAt": 1796449994000
+    }
+  ],
+  "clozeCards": [
+    {
+      "id": "za_pv_clz_01",
+      "materialId": "mat_za_pv_culture",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "title": "诏安闽投光伏 · 公司股权定位与四都80MW渔光互补项目",
+      "content": "• 股权与性质：福建诏安闽投光伏发电有限公司由{{福建投资集团}}权属{{中闽能源}}控股，属于{{国有上市公司}}体系内从事光伏发电项目开发、建设与运营的企业。\n• 注册信息：注册地为{{漳州市诏安县}}，注册资本 {{9000万元}}。\n• 主营业务：发电、输电、供（配）电业务及{{太阳能发电技术服务}}、{{储能技术服务}}、{{机械设备租赁}}。\n• 重点项目：{{诏安四都80MW渔光互补光伏电站}}（中闽能源在{{闽南地区}}布局的首个光伏发电项目），采用「{{水上发电、水下养殖}}」模式，体现{{土地复合利用、生态友好、靠近负荷区域}}导向。",
+      "tags": [
+        "公司概况",
+        "渔光互补"
+      ],
+      "mastery": 0,
+      "anchor": "企业文化整理版 & 高频汇编二 #1-4",
+      "updatedAt": 1796449999000
+    },
+    {
+      "id": "za_pv_clz_02",
+      "materialId": "mat_za_pv_culture",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "title": "诏安闽投光伏 · 运检岗位使命、精神与安全核心价值观",
+      "content": "• 运检岗基层五大核心环节：{{运行值班、设备巡视、倒闸操作、缺陷跟踪、应急处置}}（确保运行安全、数据准确、记录规范）。\n• 安全四防底线：坚持生命至上、安全第一，把{{防触电、防溺水、防高处坠落、防设备事故}}贯穿运行维护全过程。\n• 规范留痕五类原始记录：{{运行日志、巡检记录、缺陷单、工作票、操作票}}，必须真实、完整、可追溯，且运行记录、检修记录与{{电量统计}}口径一致。\n• 廉洁与保密重点领域：{{备品备件管理、外包作业监护、调度指令执行、信息报送、电力监控系统防护}}。",
+      "tags": [
+        "企业文化",
+        "职业底线"
+      ],
+      "mastery": 0,
+      "anchor": "企业文化整理版 · 二至十",
+      "updatedAt": 1796449998500
+    },
+    {
+      "id": "za_pv_clz_03",
+      "materialId": "mat_za_pv_highfreq60",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "title": "光伏发电能量转换链路 · 组件热斑与五大功率下降诱因",
+      "content": "• 能量转换链路：光伏组件利用{{光生伏特效应}}产生{{直流电}} → {{汇流箱}}汇集 → {{逆变器}}转为交流电 → {{箱式变压器}}升压 → {{集电线路}}送至升压站并网。\n• {{热斑效应}}：组件局部被遮挡或内部故障时，被遮挡电池片由电源变为{{负载}}消耗功率并局部过热（严重时烧毁组件引发火灾）；排查手段：{{红外测温}}（并结合 IV/EL 检测）。\n• {{PID（电位诱导衰减）}} vs 热斑：热斑是{{局部过热}}，PID 是受高电压、潮湿、温差影响造成的{{整体功率衰减}}；组件温度升高也会使晶硅组件输出功率{{下降}}。",
+      "tags": [
+        "光伏原理",
+        "组件缺陷"
+      ],
+      "mastery": 0,
+      "anchor": "高频汇编一 #4-6 · 六 #1",
+      "updatedAt": 1796449998000
+    },
+    {
+      "id": "za_pv_clz_04",
+      "materialId": "mat_za_pv_highfreq60",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "title": "逆变器四大异常判断 & 箱式变压器「温、油、声、漏」四字巡检",
+      "content": "• 逆变器四大告警处置：\n  1. 绝缘阻抗低：严禁{{盲目反复复位强启}}，应重点排查{{直流侧电缆破损、组件/接线盒进水受潮、接地故障}}；\n  2. 过温告警：检查{{散热风道、风扇及环境温度}}；\n  3. 限功率运行：核对{{调度限功率指令}}与负载参数；\n  4. 通讯中断：核对就地显示，检查{{通讯链路与采集器}}，登记缺陷跟踪。\n• 箱变日常巡检四字口诀：{{温、油、声、漏}}（油温、油位、异响、渗漏油，外加套管放电痕迹、呼吸器与接地；注意组件清洗/IV检测不属于箱变巡视）。",
+      "tags": [
+        "逆变器",
+        "箱变巡检"
+      ],
+      "mastery": 0,
+      "anchor": "高频汇编一 #7-8 · 六 #2",
+      "updatedAt": 1796449997500
+    },
+    {
+      "id": "za_pv_clz_05",
+      "materialId": "mat_za_pv_highfreq60",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "title": "集电线路跳闸、升压站巡视要点 & 储能系统五大构成",
+      "content": "• 集电线路跳闸处置：严禁未查明原因{{擅自强送}}！应先查看{{保护动作及告警信息}}，汇报{{调度与值班负责人}}，排查杆塔基础、导线、绝缘子、避雷器与通道，必要时{{分段隔离测试}}。\n• 升压站日常巡视设备：{{主变、开关（SF6压力）、刀闸、母线、保护自动装置、直流系统、避雷器、消防与接地设施}}。\n• 储能系统五大核心部分：{{电池簇、PCS（储能变流器）、BMS（电池管理系统）、温控系统、消防系统}}（异常时先{{隔离}}后处置，作用含平滑出力波动、调峰调频、提高消纳）。",
+      "tags": [
+        "集电线路",
+        "升压站与储能"
+      ],
+      "mastery": 0,
+      "anchor": "高频汇编一 #9-11",
+      "updatedAt": 1796449997000
+    },
+    {
+      "id": "za_pv_clz_06",
+      "materialId": "mat_za_pv_highfreq60",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "title": "渔光互补水面巡检安全、组件清洗规范与缺陷全过程闭环",
+      "content": "• 水面光伏区巡检安全：坚持{{穿救生衣、两人及以上同行}}，检查船只与浮体连接合格，使用绝缘工具；{{雷雨大风等恶劣天气}}立即停止水上作业并撤离。\n• 组件清洗规范：避开{{正午高温强辐照}}时段（防热应力损伤）及禁止高压水枪直冲接线盒，宜在{{早晚}}断电防护后清洗。\n• 运行日志六要素：{{何时、何地、何设备、何现象、何处理、何人记录}}。\n• 缺陷全过程闭环六步：{{发现 → 登记 → 分类定级 → 处理 → 验收 → 闭环销号}}（危急缺陷须立即隔离或停运）。",
+      "tags": [
+        "水面安全",
+        "缺陷闭环"
+      ],
+      "mastery": 0,
+      "anchor": "高频汇编一 #12-15",
+      "updatedAt": 1796449996500
+    },
+    {
+      "id": "za_pv_clz_07",
+      "materialId": "mat_za_pv_highfreq60",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "title": "电力安全「两票三制」、工作票「三种人」与组织/技术措施辨析",
+      "content": "• 两票：{{工作票}}（管检修安全措施）与 {{操作票}}（管倒闸操作步骤）。\n• 三制：{{交接班制、巡回检查制、设备定期试验轮换（切换）制}}。\n• 工作票「三种人」：{{工作票签发人、工作负责人、工作许可人}}（不含专职监护人）；工作负责人变更需经{{工作票签发人}}同意。\n• 保证电气安全的{{组织措施}}：工作票制度、工作许可制度、工作监护制度、工作间断转移和终结制度。\n• 保证电气安全的{{技术措施}}：{{停电、验电、装设接地线、悬挂标示牌和装设遮栏}}（未办工作许可前，工作班成员不得进入检修区域）。",
+      "tags": [
+        "两票三制",
+        "安规必背"
+      ],
+      "mastery": 0,
+      "anchor": "高频汇编三 #1-2 · 六 #3",
+      "updatedAt": 1796449996000
+    },
+    {
+      "id": "za_pv_clz_08",
+      "materialId": "mat_za_pv_highfreq60",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "title": "倒闸操作八步流程、停送电顺序与防误闭锁管理",
+      "content": "• 倒闸操作必须由{{两人}}进行（一人操作、一人监护，严禁单人操作）。\n• 操作票执行八步：{{填票 → 审核 → 模拟预演 → 监护 → 唱票 → 复诵 → 操作（逐项勾票） → 复核}}。\n• 停电操作顺序：先断开{{断路器}}，再拉{{负荷侧隔离开关}}，最后拉{{电源侧隔离开关}}（送电顺序{{相反}}，严禁带负荷拉合刀闸）。\n• 装设接地线铁律：必须在{{验明设备确无电压}}后装设。\n• 防误闭锁装置：应投必投，异常时停止操作并查明原因，解锁必须履行{{审批、登记、监护}}手续，不得随意解除。",
+      "tags": [
+        "倒闸操作",
+        "防误闭锁"
+      ],
+      "mastery": 0,
+      "anchor": "高频汇编三 #3-6",
+      "updatedAt": 1796449995500
+    },
+    {
+      "id": "za_pv_clz_09",
+      "materialId": "mat_za_pv_highfreq60",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "title": "高风险作业管控 · 动火、有限空间、高处临时用电与外包监护",
+      "content": "• 动火作业：办理{{动火工作票}}、清理周边易燃物、配齐消防器材、设专人监护、完工复查。\n• 有限空间作业（电缆井/箱变基础等）：严格执行「{{先审批、再通风、再检测、后作业}}」，全程监护并备应急措施。\n• 高处作业安全带原则：{{高挂低用}}；现场临时用电原则：{{一机一闸一漏保}}且接地可靠。\n• 外包队伍管理六步（严禁以包代管）：{{资质审查 → 入厂教育 → 安全交底 → 办理工作票与现场监护 → 违章制止纠正 → 完工验收}}。",
+      "tags": [
+        "高风险作业",
+        "外包管理"
+      ],
+      "mastery": 0,
+      "anchor": "高频汇编三 #7-10",
+      "updatedAt": 1796449995000
+    },
+    {
+      "id": "za_pv_clz_10",
+      "materialId": "mat_za_pv_highfreq60",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "title": "光伏电站核心计算公式 · 厂用电率、等效利用小时与可利用率",
+      "content": "• {{厂用电率}} = 厂用电量 ÷ {{发电量}} × 100%（⚠️ 注意分母是**发电量**，不是上网电量！）。\n• {{线损率}} = 线路损失电量 ÷ {{供电量}} × 100%。\n• {{等效利用小时数}} = 发电量（kWh） ÷ {{装机容量（kW）}}（⚠️ 常见坑：装机容量 `MW` 必须先乘以 {{1000}} 换算为 `kW`，1万kWh=10000kWh）。\n• {{容量系数}} = 等效利用小时数 ÷ {{8760}}（全年小时数）。\n• {{设备/电量可利用率}} = （计划发电量 - 故障损失电量） ÷ 计划发电量 × 100%。",
+      "tags": [
+        "计算公式",
+        "易混辨析"
+      ],
+      "mastery": 0,
+      "anchor": "高频汇编四 #4 · 六 #4-5",
+      "updatedAt": 1796449994500
+    },
+    {
+      "id": "za_pv_clz_11",
+      "materialId": "mat_za_pv_highfreq60",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "title": "应急处置高分模板（一）· 台风防汛、电气着火与人员触电急救",
+      "content": "• 台风暴雨防汛防台：{{预警响应 → 停止水面/高处作业与人员撤离 → 船只与浮体组件加固 → 排水防淹与漂浮物清理 → 物资队伍待命 → 调度/上级信息报送 → 灾后巡视评估复电}}。\n• 组件或汇流箱着火：发现报警 → {{先断电隔离}} → 报警上报 → 选用{{干粉或二氧化碳}}灭火器（严禁盲目用水） → 警戒疏散防复燃 → 原因分析整改。\n• 人员触电急救：{{立即切断电源或用绝缘物使人员脱离电源}}（严禁徒手拉人） → 呼救并拨打 120 → {{心肺复苏}} → 现场保护与事故报告。",
+      "tags": [
+        "应急案例",
+        "主观题模板"
+      ],
+      "mastery": 0,
+      "anchor": "高频汇编五 #1-3 · 七 #11-12",
+      "updatedAt": 1796449994000
+    },
+    {
+      "id": "za_pv_clz_12",
+      "materialId": "mat_za_pv_highfreq60",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "title": "应急处置高分模板（二）· 直流绝缘低、数据不一致与公文格式易错点",
+      "content": "• 多台逆变器报「绝缘阻抗低」+ 外包无票施工案例四步破题：\n  1. 识别隐患：雨后直流侧/接头受潮接地风险 + 汇流箱过热火灾隐患 + {{无票/未穿救生衣}}严重违章；\n  2. 先期隔离：立即{{制止外包违章并撤离}}，远方/就地停运故障支路，{{停电、验电、挂牌}}后再测绝缘；\n  3. 报告记录：向{{调度、值班负责人与安全部门}}报告，登记缺陷定级派单；\n  4. 闭环整改：验收送电、核算损失电量、更新台账与外包安全教育。\n• 运行数据与检修记录不一致：坚持{{口径一致、核对原始记录与表计倍率}}，严禁凭经验随意修改日志。\n• 党政机关公文常识：成文日期必须用{{阿拉伯数字}}标全（如 `2025年9月3日`）；法定文种是「{{纪要}}」（不是「会议纪要」）。",
+      "tags": [
+        "案例分析",
+        "公文常识"
+      ],
+      "mastery": 0,
+      "anchor": "高频汇编五 #4-5 · 六 #6 · 笔试一至四",
+      "updatedAt": 1796449993500
+    }
+  ],
+  "questions": [
+    {
+      "id": "za_pv_exam1_s01",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #1",
+      "stem": "【笔试（一） · 单选 #1】\n光伏组件将太阳能转换为电能所依据的主要物理效应是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 光电导效应",
+        "B. 光生伏特效应",
+        "C. 热电效应",
+        "D. 压电效应"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：光伏组件利用半导体材料的光生伏特效应，将太阳辐射能直接转换为电能",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999900
+    },
+    {
+      "id": "za_pv_exam1_s02",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #2",
+      "stem": "【笔试（一） · 单选 #2】\n进入渔光互补电站水面光伏区开展巡检时，下列做法正确的是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 为节省时间可单独划船进入",
+        "B. 正确穿戴救生衣，检查船只和浮体后按批准路线巡检",
+        "C. 雷雨大风天气继续水上巡检",
+        "D. 发现漂浮物直接用手拉扯清除"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：水面光伏区巡检存在溺水、触电等风险，应穿戴救生衣、检查船只和浮体，按批准路线巡检，恶劣天气停止水上作业",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999800
+    },
+    {
+      "id": "za_pv_exam1_s03",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #3",
+      "stem": "【笔试（一） · 单选 #3】\n光伏组件局部长期被遮挡，最可能直接引发的异常是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 热斑",
+        "B. 箱变油位升高",
+        "C. 集电线路弧光接地",
+        "D. 主变冷却器全停"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：组件局部遮挡会造成电流失配和局部温升，长期运行易形成热斑，应重点排查遮挡和积灰",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999700
+    },
+    {
+      "id": "za_pv_exam1_s04",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #4",
+      "stem": "【笔试（一） · 单选 #4】\n逆变器报“绝缘阻抗低”时，运检人员首先应（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 反复强制复位直至报警消失",
+        "B. 检查直流侧电缆、组件及接插件是否受潮、破损或接地",
+        "C. 直接提高逆变器功率上限",
+        "D. 立即更换箱式变压器"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：绝缘阻抗低通常与直流侧受潮、破损、接地等有关，应先检查直流侧回路和接插件，不能盲目复位或强启",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999600
+    },
+    {
+      "id": "za_pv_exam1_s05",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #5",
+      "stem": "【笔试（一） · 单选 #5】\n油浸式箱式变压器巡视检查中，下列不属于常规检查内容的是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 油位和油温",
+        "B. 渗漏油和异响",
+        "C. 套管放电痕迹",
+        "D. 光伏组件串并联数量"
+      ],
+      "answer": "D",
+      "explanation": "标准答案：D。\n解析：油浸箱变巡视重点包括油位、油温、渗漏油、异响、套管放电痕迹等；组件串并联数量不属于箱变本体常规巡视内容",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999500
+    },
+    {
+      "id": "za_pv_exam1_s06",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #6",
+      "stem": "【笔试（一） · 单选 #6】\n倒闸操作中，监护人的主要职责是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 代替操作人完成全部操作",
+        "B. 审核操作票并全程监护，及时纠正不规范行为",
+        "C. 只在操作结束后补签字",
+        "D. 根据经验临时改变操作顺序"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：倒闸操作应严格执行监护制度，监护人负责审核操作票、全过程监护并纠正违规行为，不得擅自改变操作顺序",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999400
+    },
+    {
+      "id": "za_pv_exam1_s07",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #7",
+      "stem": "【笔试（一） · 单选 #7】\n下列不属于保证电气工作安全的组织措施的是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 工作票制度",
+        "B. 工作许可制度",
+        "C. 工作监护制度",
+        "D. 验电和接地"
+      ],
+      "answer": "D",
+      "explanation": "标准答案：D。\n解析：工作票制度、工作许可制度、工作监护制度、工作间断转移和终结制度属于组织措施；验电和接地属于技术措施",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999300
+    },
+    {
+      "id": "za_pv_exam1_s08",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #8",
+      "stem": "【笔试（一） · 单选 #8】\n光伏电站运行管理中的“三制”不包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 交接班制",
+        "B. 巡回检查制",
+        "C. 设备定期试验轮换制",
+        "D. 工作票签发制"
+      ],
+      "answer": "D",
+      "explanation": "标准答案：D。\n解析：“三制”通常指交接班制、巡回检查制、设备定期试验轮换制；工作票签发属于“两票”管理内容",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999200
+    },
+    {
+      "id": "za_pv_exam1_s09",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #9",
+      "stem": "【笔试（一） · 单选 #9】\n更换汇流箱熔断器前，正确的安全做法是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 带负荷直接拔出熔断器",
+        "B. 断开对应逆变器和汇流箱开关，验明无电并做好防护后更换",
+        "C. 只戴普通棉手套即可操作",
+        "D. 阴天可不停电直接更换"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：直流侧带负荷操作易产生电弧，应先停电、验电并做好防护措施，确认无电后按规范更换熔断器",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999100
+    },
+    {
+      "id": "za_pv_exam1_s10",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #10",
+      "stem": "【笔试（一） · 单选 #10】\n某光伏电站某月发电量为120万千瓦时，上网电量为116万千瓦时，厂用电量为4万千瓦时，则该月厂用电率为（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 3.33%",
+        "B. 3.45%",
+        "C. 4.00%",
+        "D. 3.00%"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：厂用电率＝厂用电量÷发电量×100%＝4÷120×100%≈3.33%",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999000
+    },
+    {
+      "id": "za_pv_exam1_s11",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #11",
+      "stem": "【笔试（一） · 单选 #11】\n某光伏电站装机容量为50兆瓦，某月发电量为300万千瓦时，则该月等效利用小时数为（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 60小时",
+        "B. 6小时",
+        "C. 600小时",
+        "D. 50小时"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：等效利用小时数＝发电量÷装机容量＝3000000千瓦时÷50000千瓦＝60小时",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998900
+    },
+    {
+      "id": "za_pv_exam1_s12",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #12",
+      "stem": "【笔试（一） · 单选 #12】\n运检人员发现设备缺陷后，正确的处理起点是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 先自行处理所有缺陷",
+        "B. 立即登记、汇报并按缺陷等级采取必要控制措施",
+        "C. 等到月底统一补记",
+        "D. 为避免考核暂不记录"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：缺陷管理应做到及时发现、登记、汇报、分类定级、跟踪处理和闭环销号，重大缺陷还应落实临时控制措施",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998800
+    },
+    {
+      "id": "za_pv_exam1_s13",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #13",
+      "stem": "【笔试（一） · 单选 #13】\n集电线路发生跳闸后，运检人员首先应（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 不查原因立即强送",
+        "B. 汇报调度和值班负责人，检查保护动作及告警信息，按令处理",
+        "C. 直接登杆检查导线",
+        "D. 通知设备厂家远程处理"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：集电线路跳闸后应查明保护动作和告警信息，按规定汇报调度，未经许可不得擅自强送或登杆检查",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998700
+    },
+    {
+      "id": "za_pv_exam1_s14",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #14",
+      "stem": "【笔试（一） · 单选 #14】\n台风暴雨来临前，光伏电站防汛防台措施中不恰当的是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 检查排水沟、泵和应急物资",
+        "B. 加固易松动组件、漂浮体和标识牌",
+        "C. 安排人员冒险下水带电抢修",
+        "D. 清理可能堵塞排水的漂浮物"
+      ],
+      "answer": "C",
+      "explanation": "标准答案：C。\n解析：汛期应以防为主，检查排水和加固设施，恶劣天气下不得安排人员冒险进行水上带电抢修",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998600
+    },
+    {
+      "id": "za_pv_exam1_s15",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #15",
+      "stem": "【笔试（一） · 单选 #15】\n发现有人触电时，首先应采取的措施是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 直接用手拉开触电者",
+        "B. 立即切断电源或用绝缘物使触电者脱离电源",
+        "C. 先给触电者喂水",
+        "D. 等待专业人员到场后再处理"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：触电急救应首先使触电者迅速脱离电源，救援者不得直接用手接触触电者，随后立即开展急救并报告",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998500
+    },
+    {
+      "id": "za_pv_exam1_s16",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #16",
+      "stem": "【笔试（一） · 单选 #16】\n现行党政机关公文中，成文日期应当使用（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 汉字数字",
+        "B. 阿拉伯数字",
+        "C. 罗马数字",
+        "D. 任意形式"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：现行公文格式要求成文日期用阿拉伯数字将年、月、日标全",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998400
+    },
+    {
+      "id": "za_pv_exam1_s17",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #17",
+      "stem": "【笔试（一） · 单选 #17】\n用于记载会议主要情况和议定事项的公文文种是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 会议纪要",
+        "B. 纪要",
+        "C. 决议",
+        "D. 简报"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：现行党政机关法定公文文种为“纪要”，“会议纪要”不是规范文种名称",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998300
+    },
+    {
+      "id": "za_pv_exam1_s18",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #18",
+      "stem": "【笔试（一） · 单选 #18】\n中国古代四大发明中，与航海定位直接相关的是：（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 造纸术",
+        "B. 火药",
+        "C. 指南针",
+        "D. 印刷术"
+      ],
+      "answer": "C",
+      "explanation": "标准答案：C。\n解析：指南针用于辨别方向，对古代航海和地理发现具有重要作用",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998200
+    },
+    {
+      "id": "za_pv_exam1_s19",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #19",
+      "stem": "【笔试（一） · 单选 #19】\n外包检修队伍进入光伏区作业前，运检人员应重点落实（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 只进行口头交代",
+        "B. 审查资质、开展安全交底、办理工作票并实施现场监护",
+        "C. 让外包队伍自行安排安全措施",
+        "D. 先作业后补办手续"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：外包作业应落实资质审查、入场教育、安全交底、工作票办理和现场监护，严禁以包代管和无票作业",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998100
+    },
+    {
+      "id": "za_pv_exam1_s20",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 单选题 #20",
+      "stem": "【笔试（一） · 单选 #20】\n逆变器通讯中断但就地显示发电正常时，较合理的处置是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 立即停电拆机",
+        "B. 核对监控与就地显示，检查通讯线路和采集器，登记缺陷并跟踪",
+        "C. 不作任何处理",
+        "D. 直接更换逆变器"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：通讯中断应先判断是通讯链路、采集器还是设备本身问题，核对就地显示，登记缺陷并跟踪处理，不宜盲目停电拆机",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998000
+    },
+    {
+      "id": "za_pv_exam1_m01",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（一） · 多选题 #1",
+      "stem": "【笔试（一） · 多选 #1】\n下列因素中，可能造成光伏组件输出功率下降的有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 组件表面积灰",
+        "B. 组件局部遮挡",
+        "C. 组件工作温度升高",
+        "D. 汇流箱熔断器正常"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：积灰、遮挡会降低接收辐照和造成失配，组件温度升高会使晶硅组件输出功率下降；熔断器正常不属于降低功率因素",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997900
+    },
+    {
+      "id": "za_pv_exam1_m02",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（一） · 多选题 #2",
+      "stem": "【笔试（一） · 多选 #2】\n下列情况中，可能引起逆变器限功率或停机保护的有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 直流侧绝缘阻抗低",
+        "B. 逆变器过温",
+        "C. 电网电压越限",
+        "D. 汇流箱箱体颜色变化"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：绝缘阻抗低、过温、电网电压越限均可能触发逆变器保护或限功率；箱体颜色变化一般不构成保护条件",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997800
+    },
+    {
+      "id": "za_pv_exam1_m03",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（一） · 多选题 #3",
+      "stem": "【笔试（一） · 多选 #3】\n油浸式箱式变压器巡视时，应重点检查（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 油位和油温",
+        "B. 渗漏油和异响",
+        "C. 套管放电痕迹",
+        "D. 组件清洗周期"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：箱变巡视应关注油位、油温、渗漏油、异响、套管放电痕迹及接地等，组件清洗周期属于组件运维内容",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997700
+    },
+    {
+      "id": "za_pv_exam1_m04",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（一） · 多选题 #4",
+      "stem": "【笔试（一） · 多选 #4】\n工作票执行通常包括下列哪些环节（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 工作票签发",
+        "B. 工作许可",
+        "C. 工作监护",
+        "D. 工作终结"
+      ],
+      "answer": "ABCD",
+      "explanation": "标准答案：ABCD（多选、少选、错选均不得分）。\n解析：工作票从签发、许可、监护到终结形成闭环管理，各环节均应履行相应手续并留存记录",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997600
+    },
+    {
+      "id": "za_pv_exam1_m05",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（一） · 多选题 #5",
+      "stem": "【笔试（一） · 多选 #5】\n倒闸操作应符合的要求有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 操作票由操作人填写，监护人审核",
+        "B. 执行时认真监护、复诵和核对",
+        "C. 每操作一项应核对并做记号",
+        "D. 防误闭锁装置可因赶进度随意解除"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：倒闸操作应使用操作票，严格执行监护、复诵、核对和逐项勾票；防误闭锁装置不得随意解除",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997500
+    },
+    {
+      "id": "za_pv_exam1_m06",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（一） · 多选题 #6",
+      "stem": "【笔试（一） · 多选 #6】\n渔光互补电站水面光伏区巡检应遵守的安全要求有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确穿戴救生衣",
+        "B. 可单人快速完成巡检",
+        "C. 雷雨大风天气停止水上作业",
+        "D. 检查船只、浮体和通道安全状况"
+      ],
+      "answer": "ACD",
+      "explanation": "标准答案：ACD（多选、少选、错选均不得分）。\n解析：水面巡检应穿戴救生衣，检查船只和浮体，恶劣天气停止作业，不宜单人冒险巡检",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997400
+    },
+    {
+      "id": "za_pv_exam1_m07",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（一） · 多选题 #7",
+      "stem": "【笔试（一） · 多选 #7】\n设备缺陷全过程管理一般包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 发现登记",
+        "B. 分类定级",
+        "C. 处理验收",
+        "D. 闭环销号"
+      ],
+      "answer": "ABCD",
+      "explanation": "标准答案：ABCD（多选、少选、错选均不得分）。\n解析：缺陷管理应实现发现、登记、定级、处理、验收和闭环销号的全过程管控",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997300
+    },
+    {
+      "id": "za_pv_exam1_m08",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（一） · 多选题 #8",
+      "stem": "【笔试（一） · 多选 #8】\n核对运行日志、检修记录和电量统计表时，应重点关注（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 停机检修时段与损失电量统计口径是否一致",
+        "B. 发电量、上网电量和厂用电量之间的勾稽关系",
+        "C. 同一时段监控系统数据与报表数据是否一致",
+        "D. 报表版面是否美观而不必核对数据"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：运行数据核对应关注口径一致、数据勾稽和系统与报表一致性，不能只重形式不重数据质量",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997200
+    },
+    {
+      "id": "za_pv_exam1_m09",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（一） · 多选题 #9",
+      "stem": "【笔试（一） · 多选 #9】\n逆变器发生批量脱网时，运检人员应开展的工作有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 查看保护动作和告警信息",
+        "B. 向调度和值班负责人汇报",
+        "C. 检查电网电压、频率及通讯状态",
+        "D. 不查明原因即逐台反复强启"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：批量脱网应查明保护动作、电网参数和通讯状态，按规定汇报调度，不得未查明原因反复强启",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997100
+    },
+    {
+      "id": "za_pv_exam1_m10",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（一） · 多选题 #10",
+      "stem": "【笔试（一） · 多选 #10】\n运检岗位人员应具备的职业行为包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 坚持安全第一，规范留痕",
+        "B. 保证运行数据真实，不瞒报漏报",
+        "C. 注重团队协作和持续学习",
+        "D. 为赶进度可先无票作业"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：运检岗位应坚持安全第一、数据真实、规范留痕、团队协作和持续学习，严禁无票作业",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997000
+    },
+    {
+      "id": "za_pv_exam1_j01",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 判断题 #1",
+      "stem": "【笔试（一） · 判断 #1】\n光伏组件局部被遮挡后仍可能继续运行，但可能形成热斑，应及时排查处理（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A（正确）。\n解析：局部遮挡会造成电流失配和局部温升，长期运行易形成热斑，应及时清除遮挡并排查组件状态",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996900
+    },
+    {
+      "id": "za_pv_exam1_j02",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 判断题 #2",
+      "stem": "【笔试（一） · 判断 #2】\n在电气设备上工作，验电和接地属于保证安全的组织措施（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B（错误）。\n解析：验电和接地属于保证安全的技术措施；组织措施主要包括工作票、工作许可、工作监护、工作间断转移和终结等制度",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996800
+    },
+    {
+      "id": "za_pv_exam1_j03",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 判断题 #3",
+      "stem": "【笔试（一） · 判断 #3】\n操作票执行过程中，每操作完一项应核对并做记号，全部操作完毕后进行复查（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A（正确）。\n解析：操作票执行应逐项核对、勾票并复查，防止漏项、跳项和误操作",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996700
+    },
+    {
+      "id": "za_pv_exam1_j04",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 判断题 #4",
+      "stem": "【笔试（一） · 判断 #4】\n发现有人触电时，可以直接用手将其拉开，以争取抢救时间（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B（错误）。\n解析：救援者不得直接用手接触触电者，应立即切断电源或用绝缘物使其脱离电源，防止自身触电",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996600
+    },
+    {
+      "id": "za_pv_exam1_j05",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（一） · 判断题 #5",
+      "stem": "【笔试（一） · 判断 #5】\n现行公文成文日期使用阿拉伯数字，例如2025年6月1日（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A（正确）。\n解析：现行公文格式要求成文日期用阿拉伯数字标注",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996500
+    },
+    {
+      "id": "za_pv_exam1_sa01",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "subjective",
+      "anchor": "笔试（一） · 简答题 #1",
+      "stem": "【笔试（一） · 简答题 #1（10分）】\n某渔光互补光伏电站计划对10kV集电线路及箱变停电检修。请简述工作票办理、操作票执行和检修安全措施布置的主要步骤，并说明危险点分析与预控要点。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [],
+      "answer": "参考要点及评分建议（见解析）",
+      "explanation": "1. 参考答案：1.工作票：核对检修任务和停电范围，办理第一种工作票，审查安全措施，履行签发、许可手续。2.操作票：按调度指令填写操作票，模拟预演后执行停电、验电、接地、悬挂标示牌和装设遮栏，确认防误闭锁。3.安全交底与监护：向作业人员交代带电部位、危险点和撤离路线，设置专责监护，严禁擅自变更措施。4.危险点预控：防误登带电设备、防感应电和反送电、防高处坠落及水面落水，完工验收后办理终结。\n评分建议：工作票和操作票流程完整4分；停电验电接地及防误措施3分；交底监护与危险点预控3分。要点缺失酌情扣分。",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "简答题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996400
+    },
+    {
+      "id": "za_pv_exam1_sa02",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "subjective",
+      "anchor": "笔试（一） · 简答题 #2",
+      "stem": "【笔试（一） · 简答题 #2（10分）】\n简述渔光互补光伏电站水面光伏区日常巡视维护的主要内容，以及组件热斑排查和防溺水、防触电、防腐蚀的基本要求。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [],
+      "answer": "参考要点及评分建议（见解析）",
+      "explanation": "2. 参考答案：1.巡视维护：检查组件、汇流箱、逆变器、箱变及集电线路外观和运行指示，清理漂浮物、杂草，记录缺陷并跟踪闭环。2.热斑排查：在辐照稳定时段用红外测温或IV检测比对，重点查遮挡、积灰、隐裂和接线异常，清洗避开高温和发电高峰。3.防溺水防触电：穿救生衣、结伴乘船，使用绝缘工具，恶劣天气停止水面作业。4.防腐蚀：检查支架、螺栓、接地和电缆接头防腐密封，发现锈蚀、渗水及时处理。\n评分建议：巡视维护内容3分；热斑排查方法3分；防溺水防触电2分；防腐蚀及闭环2分。措施不具体酌情扣分。",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "简答题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996300
+    },
+    {
+      "id": "za_pv_exam1_case01",
+      "materialId": "mat_za_pv_exam1",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "subjective",
+      "anchor": "笔试（一） · 案例分析题",
+      "stem": "【笔试（一） · 案例分析大题（15分）】\n某渔光互补光伏电站装机80MW，连续两日阴雨后转晴，上午9时监控值班员发现：#3逆变器支路所在2号箱变区域12台逆变器在5分钟内陆续报“绝缘阻抗低”并脱网，损失出力约1.2MW；同时巡检人员报告，该区域水面漂浮物较多，部分组件表面积灰与鸟粪明显，且一台逆变器直流侧汇流箱有焦糊味。当日值班表显示计划对外包单位开展组串更换作业，工作票已办理但尚未开工。请分析上述异常的可能原因、存在的风险，并提出处置措施与信息报送要求。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [],
+      "answer": "故障分析、安规处置与闭环要点（见解析）",
+      "explanation": "参考答案：分析结论：多台逆变器集中报绝缘阻抗低，多为雨后受潮、直流侧电缆或接头进水、组件接线盒渗水及漂浮物搭接所致；焦糊味提示汇流箱内熔断器或端子接触不良过热，属火灾隐患。风险：带电作业触电、汇流箱着火、发电量持续损失及外包开工后措施失效。依据：安规关于直流侧停电验电、缺陷先隔离后处理及工作票安全措施交底要求。措施：一是立即停止受影响支路，断开直流侧开关并验电挂牌；对焦糊汇流箱先断电、用灭火器待命、禁止徒手处理。二是加强监盘，记录脱网时间、损失电量，登记缺陷并跟踪闭环；清理漂浮物、清洗重污组件，热斑与绝缘测试待停电后开展。三是暂缓外包作业，重新核对工作票安全措施，落实监护后开工；按规定向部门负责人、调度及安全管理部门报送。\n评分建议：原因与风险分析准确，能识别绝缘偏低与过热隐患，得6分。2. 处置措施体现先隔离断电、验电挂牌、缺陷登记闭环，得6分。3. 明确工作票管控与信息报送，表述规范得3分。",
+      "tags": [
+        "笔试一",
+        "光伏运检",
+        "案例分析"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996200
+    },
+    {
+      "id": "za_pv_exam2_s01",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #1",
+      "stem": "【笔试（二） · 单选 #1】\n光伏组件发生热斑效应时，最直接的影响是局部温度异常升高，其常见诱因是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 组件被遮挡或内部故障导致局部工作异常",
+        "B. 逆变器限功率运行",
+        "C. 汇流箱熔断器额定电流偏大",
+        "D. 箱式变压器油位偏高"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：热斑多由组件局部遮挡、隐裂、内部连接故障等引起，局部电池片消耗功率并发热，可能降低发电量甚至烧毁组件",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999900
+    },
+    {
+      "id": "za_pv_exam2_s02",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #2",
+      "stem": "【笔试（二） · 单选 #2】\n逆变器报“绝缘阻抗低”告警时，运检人员应重点排查（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 交流侧电压是否偏高",
+        "B. 直流侧电缆破损、组件进水或接地故障",
+        "C. 箱变油温是否偏低",
+        "D. 跟踪支架角度是否偏差"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：绝缘阻抗低通常反映直流侧对地绝缘下降，应重点检查直流电缆、组件接线盒、接头密封及接地故障点",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999800
+    },
+    {
+      "id": "za_pv_exam2_s03",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #3",
+      "stem": "【笔试（二） · 单选 #3】\n渔光互补光伏电站水面光伏区巡视时，首要落实的安全要求是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 单人快速完成巡视以提高效率",
+        "B. 穿戴救生衣、两人及以上同行并检查船只救生设备",
+        "C. 雷雨天气靠近水面观察设备",
+        "D. 直接用手触摸水面漂浮电缆"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：水面光伏区存在溺水、触电等风险，巡视必须穿戴救生衣、两人及以上同行，并保证船只和救生设备合格",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999700
+    },
+    {
+      "id": "za_pv_exam2_s04",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #4",
+      "stem": "【笔试（二） · 单选 #4】\n油浸式箱式变压器巡视发现油位明显偏低时，正确的处理方式是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 立即带电补油",
+        "B. 记录缺陷并跟踪，分析是否漏油，必要时停电处理",
+        "C. 忽略不管，继续运行",
+        "D. 直接拆除油位计"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：油位偏低可能由渗漏油或温度变化引起，应登记缺陷、跟踪分析，禁止擅自带电补油，必要时申请停电检查",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999600
+    },
+    {
+      "id": "za_pv_exam2_s05",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #5",
+      "stem": "【笔试（二） · 单选 #5】\n停电倒闸操作中，正确的操作顺序是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 先拉电源侧隔离开关，再拉负荷侧隔离开关，最后断开断路器",
+        "B. 先断开断路器，再拉负荷侧隔离开关，最后拉电源侧隔离开关",
+        "C. 先拉负荷侧隔离开关，再断开断路器，最后拉电源侧隔离开关",
+        "D. 隔离开关与断路器可任意顺序操作"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：停电操作应按照断路器、负荷侧隔离开关、电源侧隔离开关的顺序依次进行，送电操作顺序相反",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999500
+    },
+    {
+      "id": "za_pv_exam2_s06",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #6",
+      "stem": "【笔试（二） · 单选 #6】\n工作票执行过程中，工作负责人需要变更时，应履行的手续是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 由原工作负责人自行指定即可",
+        "B. 经工作票签发人同意并办理变更手续",
+        "C. 经工作许可人口头同意即可",
+        "D. 无需办理任何手续"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：工作负责人变更涉及安全责任交接，应经工作票签发人同意，并按规定办理变更手续",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999400
+    },
+    {
+      "id": "za_pv_exam2_s07",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #7",
+      "stem": "【笔试（二） · 单选 #7】\n某光伏电站装机容量为10MW，某月发电量为120万kWh，则该月等效利用小时数为（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 100小时",
+        "B. 120小时",
+        "C. 150小时",
+        "D. 200小时"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：等效利用小时数等于发电量除以装机容量，即1200000kWh除以10000kW，等于120小时",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999300
+    },
+    {
+      "id": "za_pv_exam2_s08",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #8",
+      "stem": "【笔试（二） · 单选 #8】\n光伏组件PID衰减是指（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 组件受热斑影响产生的局部烧毁",
+        "B. 电位诱导衰减导致组件功率下降",
+        "C. 组件玻璃表面灰尘积累",
+        "D. 逆变器限功率造成的发电损失"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：PID即电位诱导衰减，常与高电压、潮湿、温差等因素有关，会导致组件功率明显下降",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999200
+    },
+    {
+      "id": "za_pv_exam2_s09",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #9",
+      "stem": "【笔试（二） · 单选 #9】\n汇流箱内熔断器熔断后，运检人员正确的做法是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 直接换上更大规格熔断器防止再次熔断",
+        "B. 查明原因并排除故障后更换同规格熔断器",
+        "C. 用铜丝临时短接恢复运行",
+        "D. 不处理，等待下次巡检"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：熔断器熔断应先查找过流、短路或组件异常原因，排除故障后更换同规格熔断器，禁止随意加大规格或短接",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999100
+    },
+    {
+      "id": "za_pv_exam2_s10",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #10",
+      "stem": "【笔试（二） · 单选 #10】\n集电线路跳闸后，运检人员首先应（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 未经调度许可立即强送电",
+        "B. 检查保护动作信息并汇报调度，按调度指令处理",
+        "C. 直接拆除保护装置",
+        "D. 等待设备自然恢复"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：集电线路跳闸后应查看保护动作情况，及时汇报调度，按调度指令进行故障查找和处理，不得擅自强送",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999000
+    },
+    {
+      "id": "za_pv_exam2_s11",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #11",
+      "stem": "【笔试（二） · 单选 #11】\n进入有限空间作业前，必须落实的措施是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 先作业后检测",
+        "B. 通风、检测、监护和审批",
+        "C. 只佩戴安全帽即可",
+        "D. 安排单人快速完成"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：有限空间作业存在中毒、窒息等风险，必须执行审批、通风、检测、监护等安全措施",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998900
+    },
+    {
+      "id": "za_pv_exam2_s12",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #12",
+      "stem": "【笔试（二） · 单选 #12】\n台风暴雨来临前，渔光互补光伏电站防汛防台的重点措施是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 关闭全部监控系统",
+        "B. 检查排水系统、加固漂浮设施并做好设备防淹",
+        "C. 停止所有巡视和值班",
+        "D. 拆除全部光伏组件"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：台风暴雨前应重点检查排水、加固漂浮及临水设施、落实设备防淹和应急物资，保持值班和通讯畅通",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998800
+    },
+    {
+      "id": "za_pv_exam2_s13",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #13",
+      "stem": "【笔试（二） · 单选 #13】\n红外测温在光伏电站运维中的主要作用是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 发现设备连接点发热、接触不良等热缺陷",
+        "B. 测量绝缘电阻",
+        "C. 测量接地电阻",
+        "D. 直接检测组件输出功率"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：红外测温通过温度分布发现接头过热、接触不良、设备异常发热等缺陷，是巡视检查的重要手段",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998700
+    },
+    {
+      "id": "za_pv_exam2_s14",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #14",
+      "stem": "【笔试（二） · 单选 #14】\n运行日志与检修记录出现不一致时，正确的处理方式是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 以运行日志为准直接修改检修记录",
+        "B. 核对原始记录、查明原因，按实际情况更正并留痕",
+        "C. 隐瞒差异不作处理",
+        "D. 让新员工补签即可"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：运行数据应真实、准确、可追溯，发现不一致应核对原始记录、查明原因，按规定更正并保留痕迹",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998600
+    },
+    {
+      "id": "za_pv_exam2_s15",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #15",
+      "stem": "【笔试（二） · 单选 #15】\n电力安全工作规程中，工作票“三种人”通常不包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 工作票签发人",
+        "B. 工作负责人",
+        "C. 工作许可人",
+        "D. 专职监护人"
+      ],
+      "answer": "D",
+      "explanation": "标准答案：D。\n解析：工作票“三种人”通常指工作票签发人、工作负责人和工作许可人，专职监护人不属于“三种人”范畴",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998500
+    },
+    {
+      "id": "za_pv_exam2_s16",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #16",
+      "stem": "【笔试（二） · 单选 #16】\n某光伏电站某月发电量为1000万kWh，厂用电量为20万kWh，则该月厂用电率为（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 0.2%",
+        "B. 2%",
+        "C. 5%",
+        "D. 20%"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：厂用电率等于厂用电量除以发电量，即20除以1000，等于2%",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998400
+    },
+    {
+      "id": "za_pv_exam2_s17",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #17",
+      "stem": "【笔试（二） · 单选 #17】\n储能系统在光伏电站中的典型作用是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 替代光伏组件发电",
+        "B. 平滑出力、调峰调频并提高新能源消纳能力",
+        "C. 直接提高组件转换效率",
+        "D. 降低光伏组件温度"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：储能系统可用于平滑光伏出力波动、参与调峰调频、改善并网性能和提高消纳能力",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998300
+    },
+    {
+      "id": "za_pv_exam2_s18",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #18",
+      "stem": "【笔试（二） · 单选 #18】\n光伏组件清洗作业中，应避免的做法是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 选择清晨或傍晚温度较低时清洗",
+        "B. 正午高温时清洗并用高压水枪直冲接线盒",
+        "C. 使用软质工具和合格水质",
+        "D. 安排两人及以上协同作业"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：高温时清洗易造成组件热应力损伤，高压水枪直冲接线盒可能破坏密封，应避免此类操作",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998200
+    },
+    {
+      "id": "za_pv_exam2_s19",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #19",
+      "stem": "【笔试（二） · 单选 #19】\n根据安全生产法，从业人员发现直接危及人身安全的紧急情况时，有权（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 无权停止作业",
+        "B. 停止作业或者在采取可能的应急措施后撤离作业场所",
+        "C. 必须经领导批准后才能撤离",
+        "D. 只能原地等待救援"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：从业人员发现直接危及人身安全的紧急情况时，有权停止作业或采取可能的应急措施后撤离作业场所",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998100
+    },
+    {
+      "id": "za_pv_exam2_s20",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 单选题 #20",
+      "stem": "【笔试（二） · 单选 #20】\n现行党政机关公文格式下，成文日期的正确写法是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 二〇二四年五月六日",
+        "B. 2024年5月6日",
+        "C. 2024.5.6",
+        "D. 五月六日"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：现行党政机关公文格式要求成文日期使用阿拉伯数字，年份应写全称，月、日不编虚位",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998000
+    },
+    {
+      "id": "za_pv_exam2_m01",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（二） · 多选题 #1",
+      "stem": "【笔试（二） · 多选 #1】\n光伏组件常见异常或缺陷包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 热斑",
+        "B. 隐裂",
+        "C. 逆变器过温",
+        "D. PID衰减"
+      ],
+      "answer": "ABD",
+      "explanation": "标准答案：ABD（多选、少选、错选均不得分）。\n解析：热斑、隐裂和PID衰减均属于光伏组件常见异常；逆变器过温属于逆变器异常，不是组件缺陷",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997900
+    },
+    {
+      "id": "za_pv_exam2_m02",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（二） · 多选题 #2",
+      "stem": "【笔试（二） · 多选 #2】\n逆变器常见异常告警包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 限功率",
+        "B. 过温",
+        "C. 绝缘阻抗低",
+        "D. 组件热斑"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：限功率、过温和绝缘阻抗低是逆变器常见告警；组件热斑属于组件缺陷，不是逆变器告警类型",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997800
+    },
+    {
+      "id": "za_pv_exam2_m03",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（二） · 多选题 #3",
+      "stem": "【笔试（二） · 多选 #3】\n渔光互补光伏区水面巡视应落实的安全要求包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 穿戴救生衣",
+        "B. 两人及以上同行",
+        "C. 单人划船快速巡检",
+        "D. 雷雨天气停止水面巡检"
+      ],
+      "answer": "ABD",
+      "explanation": "标准答案：ABD（多选、少选、错选均不得分）。\n解析：水面巡视必须穿戴救生衣、两人及以上同行，恶劣天气应停止水面作业，禁止单人划船巡检",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997700
+    },
+    {
+      "id": "za_pv_exam2_m04",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（二） · 多选题 #4",
+      "stem": "【笔试（二） · 多选 #4】\n工作票所列安全措施通常包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 停电",
+        "B. 验电",
+        "C. 装设接地线",
+        "D. 悬挂标示牌和装设遮栏"
+      ],
+      "answer": "ABCD",
+      "explanation": "标准答案：ABCD（多选、少选、错选均不得分）。\n解析：停电、验电、装设接地线、悬挂标示牌和装设遮栏均为保证检修安全的重要技术措施",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997600
+    },
+    {
+      "id": "za_pv_exam2_m05",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（二） · 多选题 #5",
+      "stem": "【笔试（二） · 多选 #5】\n箱式变压器巡视检查项目包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 油位和油温",
+        "B. 运行声音",
+        "C. 呼吸器及渗漏油情况",
+        "D. 光伏组件清洗"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：箱变巡视应检查油位、油温、声音、呼吸器、渗漏油及接地等；光伏组件清洗不属于箱变巡视项目",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997500
+    },
+    {
+      "id": "za_pv_exam2_m06",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（二） · 多选题 #6",
+      "stem": "【笔试（二） · 多选 #6】\n缺陷管理全过程通常包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 发现登记",
+        "B. 分类定级",
+        "C. 处理跟踪",
+        "D. 验收闭环"
+      ],
+      "answer": "ABCD",
+      "explanation": "标准答案：ABCD（多选、少选、错选均不得分）。\n解析：缺陷管理应实现从发现、登记、分类定级、处理跟踪到验收闭环的全过程管理",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997400
+    },
+    {
+      "id": "za_pv_exam2_m07",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（二） · 多选题 #7",
+      "stem": "【笔试（二） · 多选 #7】\n台风暴雨来临前，光伏电站应急准备措施包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 检查排水系统",
+        "B. 加固漂浮设施",
+        "C. 准备应急物资和备用电源",
+        "D. 安排值班并保持通讯畅通"
+      ],
+      "answer": "ABCD",
+      "explanation": "标准答案：ABCD（多选、少选、错选均不得分）。\n解析：防汛防台应提前检查排水、加固设施、准备应急物资和备用电源，并落实值班和通讯保障",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997300
+    },
+    {
+      "id": "za_pv_exam2_m08",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（二） · 多选题 #8",
+      "stem": "【笔试（二） · 多选 #8】\n外包检修作业安全管理要求包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 资质审查",
+        "B. 安全交底和入场教育",
+        "C. 现场监护",
+        "D. 以包代管"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：外包作业应审查资质、开展安全交底和入场教育、落实现场监护；以包代管属于违规行为",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997200
+    },
+    {
+      "id": "za_pv_exam2_m09",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（二） · 多选题 #9",
+      "stem": "【笔试（二） · 多选 #9】\n光伏电站运行分析常用指标包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 发电量",
+        "B. 等效利用小时数",
+        "C. 厂用电率",
+        "D. 组件生产厂家"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：发电量、等效利用小时数和厂用电率均为运行分析常用指标；组件生产厂家不属于运行分析指标",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997100
+    },
+    {
+      "id": "za_pv_exam2_m10",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（二） · 多选题 #10",
+      "stem": "【笔试（二） · 多选 #10】\n升压站巡视检查要点包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 主变油温和油位",
+        "B. 开关设备SF6压力",
+        "C. 避雷器动作次数",
+        "D. 光伏组件清洗"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：升压站巡视应关注主变油温油位、开关设备SF6压力、避雷器动作情况以及消防和接地等；组件清洗不属于升压站巡视",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997000
+    },
+    {
+      "id": "za_pv_exam2_j01",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 判断题 #1",
+      "stem": "【笔试（二） · 判断 #1】\n光伏组件热斑只会降低发电量，不会引发火灾（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B（错误）。\n解析：热斑会导致局部温度异常升高，严重时可能烧毁组件、引发火灾，应及时排查处理",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996900
+    },
+    {
+      "id": "za_pv_exam2_j02",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 判断题 #2",
+      "stem": "【笔试（二） · 判断 #2】\n倒闸操作可以由单人进行，只要熟悉设备即可（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B（错误）。\n解析：倒闸操作必须由两人进行，一人操作、一人监护，严禁单人操作",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996800
+    },
+    {
+      "id": "za_pv_exam2_j03",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 判断题 #3",
+      "stem": "【笔试（二） · 判断 #3】\n工作票安全措施中，接地线应在验明无电压后装设（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A（正确）。\n解析：装设接地线前必须验电，确认设备无电压后方可装设接地线，防止误接地和触电",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996700
+    },
+    {
+      "id": "za_pv_exam2_j04",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 判断题 #4",
+      "stem": "【笔试（二） · 判断 #4】\n渔光互补电站水面光伏区巡视时，可以单人划船进入（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B（错误）。\n解析：水面光伏区巡视应两人及以上同行，穿戴救生衣，禁止单人划船进入",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996600
+    },
+    {
+      "id": "za_pv_exam2_j05",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（二） · 判断题 #5",
+      "stem": "【笔试（二） · 判断 #5】\n运行数据与检修记录不一致时，可以先按经验修改运行日志（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B（错误）。\n解析：发现数据不一致应核对原始记录、查明原因，按实际情况更正并留痕，不得凭经验随意修改运行日志",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996500
+    },
+    {
+      "id": "za_pv_exam2_sa01",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "subjective",
+      "anchor": "笔试（二） · 简答题 #1",
+      "stem": "【笔试（二） · 简答题 #1（10分）】\n结合渔光互补光伏电站运行特点，简述水面光伏区日常巡检的主要内容，以及组件热斑、积灰和漂浮物处置的规范要求。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [],
+      "answer": "参考要点及评分建议（见解析）",
+      "explanation": "1. 参考答案：1.巡检内容：检查组件、支架浮体、锚固、汇流箱、逆变器、电缆桥架及接地，观察水面漂浮物和警戒情况。2.安全要求：穿救生衣、两人同行，乘合规船只，防溺水、防触电、防腐蚀。3.热斑积灰：开展红外测温或抽测，标记复测热斑组件，必要时更换；清洗避开高温强光，使用合格水质和工具。4.漂浮物：及时清理遮挡物，防止腐蚀和涉水风险，登记缺陷并跟踪闭环。\n评分建议：巡检对象4分；安全防护3分；热斑积灰处置3分；漂浮物清理及记录2分。缺项按点扣分，表述严重违反安全规范酌情扣分。",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "简答题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996400
+    },
+    {
+      "id": "za_pv_exam2_sa02",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "subjective",
+      "anchor": "笔试（二） · 简答题 #2",
+      "stem": "【笔试（二） · 简答题 #2（10分）】\n某渔光互补光伏电站监盘发现一台逆变器通讯中断并伴随出力异常。请简述该缺陷从发现到闭环的管理流程，并说明处理时安全措施布置和验收要点。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [],
+      "answer": "参考要点及评分建议（见解析）",
+      "explanation": "2. 参考答案：1.发现登记：记录时间、设备编号、现象和损失电量，初判缺陷等级并派单。2.处理管控：按等级组织处理，必要时隔离设备；办理工作票，落实停电、验电、接地和防误闭锁，外包作业交底并监护。3.验收要点：检查接线、绝缘、参数和通讯恢复，试运行观察告警消除及出力正常。4.闭环管理：填写处理记录、备件消耗和验收签字，未消除缺陷挂账跟踪并统计分析。\n评分建议：发现登记与分类3分；安全措施4分；验收试运行2分；闭环记录1分。安全措施缺关键项扣3分，未闭环扣1分。",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "简答题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996300
+    },
+    {
+      "id": "za_pv_exam2_case01",
+      "materialId": "mat_za_pv_exam2",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "subjective",
+      "anchor": "笔试（二） · 案例分析题",
+      "stem": "【笔试（二） · 案例分析大题（15分）】\n台风暴雨蓝色预警期间，某渔光互补光伏电站监盘发现2号逆变器因绝缘阻抗低批量停机；水面巡检又发现3号箱变油位偏低并报轻瓦斯告警。值班员准备立即打开箱变门检查并复位逆变器；同时，外包队伍未办理工作票，计划乘船进入水面光伏区清理漂浮物。请指出现场存在的主要违规与风险，说明正确处置顺序和信息报告要求，并提出缺陷闭环管理要点。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [],
+      "answer": "故障分析、安规处置与闭环要点（见解析）",
+      "explanation": "参考答案：分析结论：存在无票作业、擅自开箱、未验电即复位、恶劣天气冒险水上作业等风险，易引发触电、溺水、设备损坏和停电扩大。关键依据：两票三制、恶劣天气停止水上及室外高风险作业、箱变异常先隔离报告、逆变器绝缘低不得强行复位。处理措施：立即制止外包人员登船；远方停运故障逆变器并隔离，箱变按调度令停电、验电、接地后检查；报值长和部门，登记缺陷、分级派单，抢修验收后恢复并闭环，全过程留痕。\n评分建议：准确识别无票、擅自开箱、未验电复位、恶劣天气水上作业等风险，5分。2.处置顺序符合隔离、报告、验电接地、缺陷闭环要求，6分。3.信息报告与留痕完整，措施可执行，4分。",
+      "tags": [
+        "笔试二",
+        "光伏运检",
+        "案例分析"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996200
+    },
+    {
+      "id": "za_pv_exam3_s01",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #1",
+      "stem": "【笔试（三） · 单选 #1】\n光伏组件局部被遮挡后，被遮挡电池片可能因消耗功率而发热，这种现象通常称为（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 热斑效应",
+        "B. 孤岛效应",
+        "C. 集肤效应",
+        "D. 谐振效应"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：组件局部遮挡后，被遮挡电池片由电源变为负载，消耗其他电池片产生的功率并发热，形成热斑。巡视中发现遮挡、积灰或异常温升应及时处理",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999900
+    },
+    {
+      "id": "za_pv_exam3_s02",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #2",
+      "stem": "【笔试（三） · 单选 #2】\n在渔光互补光伏电站水面光伏区开展日常巡视时，下列做法正确的是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 为节省时间可单人沿浮体边缘快速通过",
+        "B. 穿救生衣、两人同行，并检查浮体连接和防溺水设施",
+        "C. 雨后立即登浮体打开逆变器检修",
+        "D. 直接用手拉扯水面漂浮物"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：水面光伏区巡视存在溺水、触电和滑倒风险，应穿救生衣、两人同行，检查浮体连接及救生设施，不得单独行动或冒险作业",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999800
+    },
+    {
+      "id": "za_pv_exam3_s03",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #3",
+      "stem": "【笔试（三） · 单选 #3】\n逆变器报“绝缘阻抗低”告警时，运维人员首先应（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 反复强制复位并继续运行",
+        "B. 检查直流侧电缆、组件接线及汇流箱受潮情况，排除异常后按规定复位",
+        "C. 立即拉开升压站主变",
+        "D. 直接更换逆变器"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：绝缘阻抗低多与直流侧受潮、电缆破损、接线盒进水等有关，应先检查直流侧绝缘并排除缺陷，不能盲目复位或强行运行",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999700
+    },
+    {
+      "id": "za_pv_exam3_s04",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #4",
+      "stem": "【笔试（三） · 单选 #4】\n巡视发现箱式变压器油位偏低且油温偏高，正确的处理方式是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 立即打开油箱补油",
+        "B. 记录并汇报，检查是否渗漏油，按缺陷流程处理，必要时停电检查",
+        "C. 不作处理，继续观察",
+        "D. 只降低逆变器功率即可"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：箱变油位偏低、油温偏高可能涉及渗漏、散热不良或负荷异常，应登记缺陷、分析原因并按流程处理，严禁擅自打开油箱",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999600
+    },
+    {
+      "id": "za_pv_exam3_s05",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #5",
+      "stem": "【笔试（三） · 单选 #5】\n在电气设备上工作，保证安全的技术措施是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 工作票、操作票、交接班、巡回检查、设备定期试验",
+        "B. 停电、验电、装设接地线、悬挂标示牌和装设遮栏",
+        "C. 工作许可、工作监护、工作间断转移和终结",
+        "D. 安全交底、危险点分析、现场监护、竣工验收"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：停电、验电、装设接地线、悬挂标示牌和装设遮栏属于保证安全的技术措施；工作票制度等属于组织措施",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999500
+    },
+    {
+      "id": "za_pv_exam3_s06",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #6",
+      "stem": "【笔试（三） · 单选 #6】\n对电气设备进行停电操作时，正确的顺序是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 先拉负荷侧隔离开关，后拉电源侧断路器",
+        "B. 先断开断路器，再拉开负荷侧隔离开关，最后拉开电源侧隔离开关",
+        "C. 先拉电源侧隔离开关，再断开断路器",
+        "D. 先装设接地线，再断开断路器"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：停电操作应先断开断路器，再按负荷侧、电源侧顺序拉开隔离开关，防止带负荷拉闸和误操作",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999400
+    },
+    {
+      "id": "za_pv_exam3_s07",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #7",
+      "stem": "【笔试（三） · 单选 #7】\n倒闸操作中防误闭锁装置打不开，正确的做法是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 强行解锁操作",
+        "B. 用万能钥匙直接操作",
+        "C. 停止操作，查明原因，履行审批程序后处理",
+        "D. 拆除防误闭锁装置"
+      ],
+      "answer": "C",
+      "explanation": "标准答案：C。\n解析：防误闭锁装置异常时应停止操作，查明原因并履行审批程序，严禁强行解锁或擅自拆除防误装置",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999300
+    },
+    {
+      "id": "za_pv_exam3_s08",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #8",
+      "stem": "【笔试（三） · 单选 #8】\n值班员接到电网调度指令后，正确的执行要求是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 立即执行，无需记录",
+        "B. 复诵核对无误后执行，做好记录，执行后及时汇报",
+        "C. 先执行，事后补记录",
+        "D. 对指令有疑问时直接拒绝执行且不汇报"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：调度指令应复诵核对，确认无误后执行，并做好记录和汇报；有疑问时应及时沟通，不得盲目执行或擅自拒绝",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999200
+    },
+    {
+      "id": "za_pv_exam3_s09",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #9",
+      "stem": "【笔试（三） · 单选 #9】\n某渔光互补光伏电站某月发电量为1200万千瓦时，厂用电量为50万千瓦时，该月厂用电率约为（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 4.17%",
+        "B. 4.35%",
+        "C. 5.00%",
+        "D. 4.00%"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：厂用电率等于厂用电量除以发电量乘以百分之百，即50除以1200乘以百分之百，约为4.17%",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999100
+    },
+    {
+      "id": "za_pv_exam3_s10",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #10",
+      "stem": "【笔试（三） · 单选 #10】\n某光伏电站装机容量为100兆瓦，某月发电量为1200万千瓦时，该月等效利用小时数为小时（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 100",
+        "B. 120",
+        "C. 1200",
+        "D. 12"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：等效利用小时数等于发电量除以装机容量，1200万千瓦时除以100兆瓦，即120小时",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999000
+    },
+    {
+      "id": "za_pv_exam3_s11",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #11",
+      "stem": "【笔试（三） · 单选 #11】\n某光伏电站计划发电量为1500万千瓦时，实际发电量为1200万千瓦时，因设备故障损失电量为300万千瓦时，按该口径估算设备可利用率为（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 75%",
+        "B. 80%",
+        "C. 85%",
+        "D. 90%"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：可用发电量等于计划发电量减去故障损失电量，即1200万千瓦时，可利用率等于1200除以1500，为80%",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998900
+    },
+    {
+      "id": "za_pv_exam3_s12",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #12",
+      "stem": "【笔试（三） · 单选 #12】\n运行人员在巡视中发现设备缺陷后，正确的管理流程是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 先自行处理，不必登记",
+        "B. 登记、分类、汇报，安排处理并验收闭环",
+        "C. 只口头交接，不记录",
+        "D. 等到月底统一登记"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：缺陷管理应做到发现、登记、分类、汇报、处理、验收和闭环销号，形成完整痕迹，不能只口头交接或拖延登记",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998800
+    },
+    {
+      "id": "za_pv_exam3_s13",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #13",
+      "stem": "【笔试（三） · 单选 #13】\n外包检修队伍进入水面光伏区作业时，正确的现场监护要求是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 由外包队伍自行监护即可",
+        "B. 工作票许可后，监护人员到位，核对安全措施并制止违章行为",
+        "C. 只要签订安全协议，无需现场监护",
+        "D. 监护人员可同时从事其他工作"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：外包作业应落实资质审查、安全交底和现场监护，工作许可后核对安全措施，监护人员不得擅离职守",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998700
+    },
+    {
+      "id": "za_pv_exam3_s14",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #14",
+      "stem": "【笔试（三） · 单选 #14】\n在升压站内进行动火作业前，必须落实的措施是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 办理动火工作票，清理可燃物，配置消防器材并设监护人",
+        "B. 口头请示班长后即可作业",
+        "C. 直接焊接，作业后再补手续",
+        "D. 只要办理工作票即可，无需消防措施"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：动火作业应办理动火工作票，落实可燃物清理、消防器材配置、监护和审批等安全措施，防止火灾事故",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998600
+    },
+    {
+      "id": "za_pv_exam3_s15",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #15",
+      "stem": "【笔试（三） · 单选 #15】\n进入电缆沟、集水井等有限空间作业时，应执行的原则是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 先作业、再通风检测",
+        "B. 先通风、再检测、后作业，办理审批并设监护人",
+        "C. 用明火试验氧气含量",
+        "D. 单人快速进入作业"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：有限空间作业应严格执行先通风、再检测、后作业，办理审批手续，设置监护人，严禁盲目进入和单人作业",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998500
+    },
+    {
+      "id": "za_pv_exam3_s16",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #16",
+      "stem": "【笔试（三） · 单选 #16】\n现行党政机关公文格式中，成文日期的规范写法是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 二〇二四年五月一日",
+        "B. 2024年5月1日",
+        "C. 2024.5.1",
+        "D. 二〇二四年五月一曰"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：现行公文格式要求成文日期用阿拉伯数字将年、月、日标全，不使用汉字数字书写",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998400
+    },
+    {
+      "id": "za_pv_exam3_s17",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #17",
+      "stem": "【笔试（三） · 单选 #17】\n下列属于事业单位工作人员处分种类的是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 警告",
+        "B. 开除党籍",
+        "C. 留党察看",
+        "D. 记大过"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：事业单位工作人员处分种类包括警告、记过、降低岗位等级或撤职、开除；开除党籍和留党察看属于党纪处分",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998300
+    },
+    {
+      "id": "za_pv_exam3_s18",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #18",
+      "stem": "【笔试（三） · 单选 #18】\n某电站规定：只有办理工作票并完成安全措施，才能进行检修作业。据此可以推出（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 办理工作票后即可进行检修作业",
+        "B. 未办理工作票不能进行检修作业",
+        "C. 完成安全措施后可不办理工作票",
+        "D. 检修作业只需要办理工作票，不需要安全措施"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：办理工作票并完成安全措施是检修作业的必要条件，未办理工作票即不具备作业条件，不能进行检修作业",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998200
+    },
+    {
+      "id": "za_pv_exam3_s19",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #19",
+      "stem": "【笔试（三） · 单选 #19】\n某光伏电站一季度各月发电量分别为800、900、1000万千瓦时，上网电量分别为760、855、950万千瓦时。该季度综合厂用电率约为（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 4.5%",
+        "B. 5.0%",
+        "C. 5.5%",
+        "D. 6.0%"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：一季度厂用电量为40加45加50等于135万千瓦时，发电量为800加900加1000等于2700万千瓦时，综合厂用电率为135除以2700，等于5%",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998100
+    },
+    {
+      "id": "za_pv_exam3_s20",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 单选题 #20",
+      "stem": "【笔试（三） · 单选 #20】\n运行人员发现运行记录与检修记录中的设备停运时间不一致时，正确的做法是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 按惯例直接修改运行记录",
+        "B. 隐瞒差异，避免影响考核",
+        "C. 核对原始记录和监控数据，查明原因并按流程更正，同时报告值长",
+        "D. 要求检修人员单方面修改记录"
+      ],
+      "answer": "C",
+      "explanation": "标准答案：C。\n解析：运行数据与检修记录不一致时应坚持数据真实、口径一致，核对原始记录和监控数据，查明原因并按流程更正和报告，不能随意修改或隐瞒",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998000
+    },
+    {
+      "id": "za_pv_exam3_m01",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（三） · 多选题 #1",
+      "stem": "【笔试（三） · 多选 #1】\n下列可能导致光伏组件输出功率下降的因素有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 组件热斑",
+        "B. 组件积灰",
+        "C. 组件隐裂",
+        "D. 逆变器通讯中断"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：热斑、积灰和隐裂会直接影响组件发电性能；逆变器通讯中断主要影响监控和数据上传，不直接导致组件输出功率下降",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997900
+    },
+    {
+      "id": "za_pv_exam3_m02",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（三） · 多选题 #2",
+      "stem": "【笔试（三） · 多选 #2】\n逆变器出现下列异常告警时，需要结合现场检查进行判断的有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 过温告警，应检查散热风扇、通风和环境温度",
+        "B. 绝缘阻抗低告警，应检查直流侧绝缘和受潮情况",
+        "C. 通讯中断告警，应检查通信线路和接口",
+        "D. 限功率运行一定说明逆变器本身故障"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：过温、绝缘阻抗低和通讯中断均需结合现场检查判断；限功率可能是调度指令、设备保护或参数设置等原因，不能直接认定为设备故障",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997800
+    },
+    {
+      "id": "za_pv_exam3_m03",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（三） · 多选题 #3",
+      "stem": "【笔试（三） · 多选 #3】\n箱式变压器巡视检查的主要项目包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 油位和油温",
+        "B. 渗漏油情况",
+        "C. 运行声音是否异常",
+        "D. 擅自打开高压室进行内部检查"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：箱变巡视应检查油位、油温、渗漏油、声音、接地和围栏等；高压室检查应按规定履行手续并采取安全措施，不能擅自打开",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997700
+    },
+    {
+      "id": "za_pv_exam3_m04",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（三） · 多选题 #4",
+      "stem": "【笔试（三） · 多选 #4】\n渔光互补水面光伏区巡检应落实的安全要求有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 穿救生衣",
+        "B. 单人巡检提高效率",
+        "C. 雷雨天气暂停水面巡视",
+        "D. 使用绝缘工具清理漂浮物"
+      ],
+      "answer": "ACD",
+      "explanation": "标准答案：ACD（多选、少选、错选均不得分）。\n解析：水面光伏区巡检应穿救生衣、两人同行，恶劣天气暂停巡视，清理漂浮物应使用绝缘工具并防止触电和落水",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997600
+    },
+    {
+      "id": "za_pv_exam3_m05",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（三） · 多选题 #5",
+      "stem": "【笔试（三） · 多选 #5】\n工作票执行过程中，符合规范要求的有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 工作票签发人审核工作必要性和安全措施",
+        "B. 工作许可人检查安全措施落实情况",
+        "C. 工作负责人向工作班成员进行安全交底",
+        "D. 工作票内容可根据现场情况随意涂改"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：工作票签发、许可和交底均应履行相应职责；工作票内容不得随意涂改，如需变更应按规定办理",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997500
+    },
+    {
+      "id": "za_pv_exam3_m06",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（三） · 多选题 #6",
+      "stem": "【笔试（三） · 多选 #6】\n倒闸操作过程中，风险预控措施包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 操作前核对设备名称、编号和状态",
+        "B. 操作中执行监护复诵制度",
+        "C. 防误闭锁打不开时强行解锁",
+        "D. 操作后检查设备状态和信号"
+      ],
+      "answer": "ABD",
+      "explanation": "标准答案：ABD（多选、少选、错选均不得分）。\n解析：倒闸操作应核对设备、执行监护复诵、操作后检查状态；防误闭锁异常时不得强行解锁，应查明原因并履行审批程序",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997400
+    },
+    {
+      "id": "za_pv_exam3_m07",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（三） · 多选题 #7",
+      "stem": "【笔试（三） · 多选 #7】\n设备缺陷闭环管理通常包括的环节有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 缺陷登记",
+        "B. 缺陷分类定级",
+        "C. 处理验收",
+        "D. 闭环销号"
+      ],
+      "answer": "ABCD",
+      "explanation": "标准答案：ABCD（多选、少选、错选均不得分）。\n解析：缺陷管理应覆盖发现登记、分类定级、处理、验收和闭环销号全过程，确保缺陷可追溯、可考核",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997300
+    },
+    {
+      "id": "za_pv_exam3_m08",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（三） · 多选题 #8",
+      "stem": "【笔试（三） · 多选 #8】\n运行日志和值班记录填写应符合的要求有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 及时记录",
+        "B. 数据准确",
+        "C. 可以事后补记且不留痕迹",
+        "D. 交接班履行签字确认"
+      ],
+      "answer": "ABD",
+      "explanation": "标准答案：ABD（多选、少选、错选均不得分）。\n解析：运行日志应真实、及时、准确、完整，交接班应签字确认；事后补记且不留痕迹不符合痕迹管理要求",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997200
+    },
+    {
+      "id": "za_pv_exam3_m09",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（三） · 多选题 #9",
+      "stem": "【笔试（三） · 多选 #9】\n外包检修队伍现场安全管理应落实的措施有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 审查外包单位和人员资质",
+        "B. 签订安全生产管理协议",
+        "C. 外包人员无需入场安全教育",
+        "D. 作业过程中安排现场监护"
+      ],
+      "answer": "ABD",
+      "explanation": "标准答案：ABD（多选、少选、错选均不得分）。\n解析：外包作业应审查资质、签订安全协议、开展入场教育和安全交底，并安排现场监护，及时制止违章行为",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997100
+    },
+    {
+      "id": "za_pv_exam3_m10",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（三） · 多选题 #10",
+      "stem": "【笔试（三） · 多选 #10】\n运检人员应遵守的职业行为规范包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 严格执行调度指令和运行规程",
+        "B. 发现数据异常如实报告",
+        "C. 将监控系统账号借给外包人员使用",
+        "D. 保守企业商业秘密和运行数据"
+      ],
+      "answer": "ABD",
+      "explanation": "标准答案：ABD（多选、少选、错选均不得分）。\n解析：运检人员应严格执行规程、如实报告异常、保守商业秘密；监控系统账号不得转借他人，防止信息安全事件",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997000
+    },
+    {
+      "id": "za_pv_exam3_j01",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 判断题 #1",
+      "stem": "【笔试（三） · 判断 #1】\n光伏组件被局部遮挡时，旁路二极管可以完全消除热斑风险，因此无需处理遮挡（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B（错误）。\n解析：旁路二极管可缓解遮挡影响，但不能完全消除热斑风险，发现遮挡、积灰等应及时排查处理",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996900
+    },
+    {
+      "id": "za_pv_exam3_j02",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 判断题 #2",
+      "stem": "【笔试（三） · 判断 #2】\n停电、验电、装设接地线、悬挂标示牌和装设遮栏是在电气设备上工作保证安全的技术措施（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A（正确）。\n解析：该五项措施属于保证安全的技术措施，应与工作票等组织措施配合落实",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996800
+    },
+    {
+      "id": "za_pv_exam3_j03",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 判断题 #3",
+      "stem": "【笔试（三） · 判断 #3】\n逆变器报“绝缘阻抗低”告警时，可先强制复位继续运行，待下次报警再处理（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B（错误）。\n解析：绝缘阻抗低可能危及设备和人身安全，应检查直流侧绝缘并排除异常，不能盲目复位或带缺陷运行",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996700
+    },
+    {
+      "id": "za_pv_exam3_j04",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 判断题 #4",
+      "stem": "【笔试（三） · 判断 #4】\n现行党政机关公文格式中，成文日期可以使用汉字数字书写（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B（错误）。\n解析：现行公文格式要求成文日期使用阿拉伯数字将年、月、日标全",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996600
+    },
+    {
+      "id": "za_pv_exam3_j05",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（三） · 判断题 #5",
+      "stem": "【笔试（三） · 判断 #5】\n发现运行数据与检修记录不一致时，应先按运行记录上报，不必核对原始数据（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B（错误）。\n解析：数据不一致时应核对原始记录和监控数据，查明原因并按流程更正和报告，确保数据真实准确",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996500
+    },
+    {
+      "id": "za_pv_exam3_sa01",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "subjective",
+      "anchor": "笔试（三） · 简答题 #1",
+      "stem": "【笔试（三） · 简答题 #1（10分）】\n结合渔光互补光伏电站箱式变压器检修场景，简述设备缺陷从发现、登记、分类、处理到闭环的管理要求，并说明箱变停电检修应布置的主要安全措施。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [],
+      "answer": "参考要点及评分建议（见解析）",
+      "explanation": "1. 参考答案：（1）发现登记：巡视监盘发现缺陷立即记录时间、设备、现象和发现人，按权限先期处置并报告。（2）分类定级：按危急、严重、一般定级，危急缺陷立即采取隔离或停运措施。（3）处理跟踪：开具缺陷单，明确责任、时限、备件和方案；需停电检修的办理工作票并交底。（4）闭环验收：处理后验收试验、恢复送电、更新台账；未消除的说明原因并落实防范措施。箱变检修安全措施：停电、验电、接地、悬挂标示牌和装设遮栏，确认高低压侧隔离及防误闭锁，执行工作票和专人监护。\n评分建议：缺陷全过程四点齐全，缺登记、定级、跟踪、闭环各扣1分。2.安全措施答出停电、验电、接地、标示遮栏及工作票监护，缺项酌扣。3.表述规范、结合箱变实际得1分。",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "简答题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996400
+    },
+    {
+      "id": "za_pv_exam3_sa02",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "subjective",
+      "anchor": "笔试（三） · 简答题 #2",
+      "stem": "【笔试（三） · 简答题 #2（10分）】\n台风暴雨预警期间，渔光互补光伏电站应如何开展防汛防台应急处置？请从预警响应、现场管控、运行处置和信息报告与恢复等方面简述。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [],
+      "answer": "参考要点及评分建议（见解析）",
+      "explanation": "2. 参考答案：（1）预警响应：接到台风暴雨预警后启动防汛预案，人员到岗，检查排水泵、挡水设施、应急物资和漂浮物清理情况。（2）现场管控：停止水面、高处和起重作业，撤离危险区域人员，切断受影响设备电源，加固箱变、汇流箱和组件。（3）运行处置：按调度指令调整运行方式，加强逆变器、集电线路和升压站监视，跳闸设备隔离后检查。（4）报告与恢复：按规定报告险情和处置情况，记录时间、部位和措施；灾后检查评估合格后复电。\n评分建议：答出预警响应、现场管控、运行处置、报告恢复四环节，缺一项扣2分。2.措施具体、安全优先、信息报告和留痕清晰得满分；表述空泛酌扣。",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "简答题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996300
+    },
+    {
+      "id": "za_pv_exam3_case01",
+      "materialId": "mat_za_pv_exam3",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "subjective",
+      "anchor": "笔试（三） · 案例分析题",
+      "stem": "【笔试（三） · 案例分析大题（15分）】\n台风预警发布后，某渔光互补光伏电站进入应急值班。值班人员监盘发现2号逆变器方阵12台逆变器中5台同时报“绝缘阻抗低”并脱网，其余正常；同时3号箱变油温较邻台高12℃，水面光伏区上游漂来大量水草杂物堆积于组串支架及浮体边。现场有外包清淤队伍正在水面作业，其中2人未穿救生衣、1人未办工作票即准备登浮体处理。作为当班运检人员，请分析上述情形的主要风险，说明处置与协调要点，并指出后续缺陷闭环与记录要求。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [],
+      "answer": "故障分析、安规处置与闭环要点（见解析）",
+      "explanation": "参考答案：分析：多台逆变器同时报绝缘阻抗低，多为交流侧或直流侧受潮、电缆破损所致，非单机故障；箱变油温异常需查负荷、冷却与油位；漂浮物堆积易致遮挡、热斑及浮体受力失衡；外包无票、未穿救生衣属严重违章。措施：立即令外包停止作业、撤离人员并补办工作票和安全交底；对5台逆变器停电挂牌、测绝缘、查接线与汇流箱；箱变加强测温监视并联系检修；组织清理漂浮物，全程监护、穿救生衣；按规定向调度及上级报告。闭环：登记缺陷、定级、跟踪处理至验收销号，更新运行日志、巡检记录与应急值班记录。\n评分建议：风险识别准确，指出绝缘下降、箱变超温、漂浮物遮挡及外包违章（6分）；2. 处置措施符合停电挂牌、测绝缘、现场监护与信息报告要求（5分）；3. 缺陷闭环与记录留痕完整（4分）。",
+      "tags": [
+        "笔试三",
+        "光伏运检",
+        "案例分析"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996200
+    },
+    {
+      "id": "za_pv_exam4_s01",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #1",
+      "stem": "【笔试（四） · 单选 #1】\n某光伏电站向分公司报送《关于8月份运行情况的报告》，成文日期为2025年9月3日。符合现行党政机关公文格式的成文日期写法是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 二〇二五年九月三日",
+        "B. 2025年9月3日",
+        "C. 2025.9.3",
+        "D. 二○二五年九月三日"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：现行公文格式要求成文日期用阿拉伯数字将年、月、日标全，年份应标全称，月、日不编虚位",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999900
+    },
+    {
+      "id": "za_pv_exam4_s02",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #2",
+      "stem": "【笔试（四） · 单选 #2】\n安全交底应结合当日作业任务和现场环境，逐项说明危险点及控制措施，不能（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 泛泛而谈",
+        "B. 面面俱到",
+        "C. 按部就班",
+        "D. 有据可查"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：语境强调安全交底要具体、有针对性，反对空泛笼统，因此“泛泛而谈”最恰当",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999800
+    },
+    {
+      "id": "za_pv_exam4_s03",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #3",
+      "stem": "【笔试（四） · 单选 #3】\n某渔光互补光伏电站某月发电量为960万千瓦时，上网电量为930万千瓦时，厂用电量为30万千瓦时。该月厂用电率约为（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 3.13%",
+        "B. 3.23%",
+        "C. 3.33%",
+        "D. 4.00%"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：厂用电率＝厂用电量÷发电量×100%＝30÷960×100%＝3.125%，约为3.13%",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999700
+    },
+    {
+      "id": "za_pv_exam4_s04",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #4",
+      "stem": "【笔试（四） · 单选 #4】\n红外测温发现某光伏组件局部温度明显高于同串其他组件，且表面有鸟粪遮挡痕迹。最合理的判断和处理是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 属于热斑缺陷，应清除遮挡并登记缺陷，结合停电检修检查组件及旁路二极管",
+        "B. 属于正常温升，无需处理",
+        "C. 立即带电用水冲洗组件",
+        "D. 直接将该组串长期退出运行"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：遮挡易形成热斑，应清除遮挡、登记缺陷并安排检查，不能带电水冲或长期退运",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999600
+    },
+    {
+      "id": "za_pv_exam4_s05",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #5",
+      "stem": "【笔试（四） · 单选 #5】\n逆变器报“绝缘阻抗低”告警，值班运检人员首先应采取的措施是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 反复复位，直至告警消失",
+        "B. 检查直流侧组串、电缆及接线盒有无受潮、破损和接地，排除后按规程试送",
+        "C. 直接断开交流侧断路器并长期停运",
+        "D. 提高逆变器限功率值继续运行"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：绝缘阻抗低多与直流侧受潮、破损或接地有关，应先检查排除，不能反复复位强行运行",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999500
+    },
+    {
+      "id": "za_pv_exam4_s06",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #6",
+      "stem": "【笔试（四） · 单选 #6】\n更换汇流箱内已熔断的组串熔断器前，正确的做法是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 戴普通手套直接拔插",
+        "B. 断开对应组串开关，执行停电、验电并确认无电压后更换同规格熔断器",
+        "C. 只观察监控无电流即可更换",
+        "D. 用铜丝临时代替熔断器"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：更换熔断器必须落实停电、验电、确认无电压等安全措施，并使用同规格熔断器，严禁铜丝代替",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999400
+    },
+    {
+      "id": "za_pv_exam4_s07",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #7",
+      "stem": "【笔试（四） · 单选 #7】\n下列项目中，不属于箱式变压器日常巡视检查重点的是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 油位、油温及渗漏情况",
+        "B. 呼吸器硅胶颜色和套管清洁情况",
+        "C. 运行声音、振动及接地连接情况",
+        "D. 光伏组件IV曲线和EL检测结果"
+      ],
+      "answer": "D",
+      "explanation": "标准答案：D。\n解析：光伏组件IV曲线和EL检测属于组件专项检测内容，不是箱变日常巡视的常规项目",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999300
+    },
+    {
+      "id": "za_pv_exam4_s08",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #8",
+      "stem": "【笔试（四） · 单选 #8】\n某集电线路发生跳闸，值班员正确的第一步处置是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 不查看保护信息，立即多次强送",
+        "B. 记录保护动作信号和时间，向调度汇报并按调度指令处理",
+        "C. 先通知检修人员登杆检查，再汇报",
+        "D. 将升压站所有开关全部拉开"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：线路跳闸后应先记录保护动作信息并汇报调度，按调度指令处理，严禁盲目强送",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999200
+    },
+    {
+      "id": "za_pv_exam4_s09",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #9",
+      "stem": "【笔试（四） · 单选 #9】\n箱式变压器由运行转检修，停电操作的一般顺序正确的是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 先拉电源侧隔离开关，再拉负荷侧隔离开关，最后断开断路器",
+        "B. 先断开断路器，再拉负荷侧隔离开关，最后拉电源侧隔离开关",
+        "C. 先合接地开关，再断开断路器",
+        "D. 先验电，再断开断路器"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：停电操作一般先断开断路器，再拉负荷侧隔离开关，最后拉电源侧隔离开关；送电操作顺序相反",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999100
+    },
+    {
+      "id": "za_pv_exam4_s10",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #10",
+      "stem": "【笔试（四） · 单选 #10】\n工作许可人在完成施工现场安全措施后，应会同工作负责人到现场再次检查，确认安全措施完善并办理许可手续。在此之前，工作班成员（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 可以先进场做准备工作",
+        "B. 不得进入检修设备区域开展工作",
+        "C. 可以在监护下试送电",
+        "D. 可以自行拆除接地线"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：工作许可手续未办理前，工作班成员不得进入检修设备区域开展工作，防止安全措施不完善造成事故",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449999000
+    },
+    {
+      "id": "za_pv_exam4_s11",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #11",
+      "stem": "【笔试（四） · 单选 #11】\n电力生产“两票三制”中的“三制”不包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 交接班制",
+        "B. 巡回检查制",
+        "C. 设备定期试验轮换制",
+        "D. 工作票签发制"
+      ],
+      "answer": "D",
+      "explanation": "标准答案：D。\n解析：“三制”指交接班制、巡回检查制、设备定期试验轮换制；工作票属于“两票”内容",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998900
+    },
+    {
+      "id": "za_pv_exam4_s12",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #12",
+      "stem": "【笔试（四） · 单选 #12】\n在升压站电缆沟附近进行焊接作业，除履行工作票手续外，还必须（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 办理动火工作票，落实消防措施和监护人",
+        "B. 仅口头告知值班员即可",
+        "C. 由作业人员自行决定是否配置灭火器",
+        "D. 作业结束后立即离开，无需检查现场"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：动火作业应办理动火工作票，落实消防措施、监护人和作业后现场检查要求",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998800
+    },
+    {
+      "id": "za_pv_exam4_s13",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #13",
+      "stem": "【笔试（四） · 单选 #13】\n进入电缆沟、集水井等有限空间作业，正确的原则是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 先作业、再通风、后检测",
+        "B. 先通风、再检测、后作业，并设专人监护",
+        "C. 只要戴安全帽即可进入",
+        "D. 检测合格后无需监护人"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：有限空间作业应严格执行“先通风、再检测、后作业”，并设专人监护",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998700
+    },
+    {
+      "id": "za_pv_exam4_s14",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #14",
+      "stem": "【笔试（四） · 单选 #14】\n渔光互补光伏区水面巡检时，下列做法正确的是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 单独划船巡检以提高效率",
+        "B. 穿戴救生衣，检查船只状况，两人及以上同行并保持通讯",
+        "C. 雷雨天气继续巡检以及时发现缺陷",
+        "D. 为方便检查可站立在浮筒边缘探身操作"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：水面巡检应穿戴救生衣、检查船只、两人及以上同行并保持通讯，恶劣天气应停止作业",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998600
+    },
+    {
+      "id": "za_pv_exam4_s15",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #15",
+      "stem": "【笔试（四） · 单选 #15】\n台风暴雨来临前，光伏电站防汛防台措施中不恰当的是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 检查排水泵、排水沟和集水井，清理漂浮物",
+        "B. 加固临时设施，检查设备防雨防潮措施",
+        "C. 安排值班力量并清点应急物资",
+        "D. 为抢发电量，维持水面区所有检修作业并拆除围栏"
+      ],
+      "answer": "D",
+      "explanation": "标准答案：D。\n解析：台风暴雨前应停止高风险作业、加固设施、清理排水系统并做好应急准备，不能为抢发电量冒险作业",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998500
+    },
+    {
+      "id": "za_pv_exam4_s16",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #16",
+      "stem": "【笔试（四） · 单选 #16】\n缺陷处理完成后，运检人员还应完成的关键环节是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 只修改运行日志即可",
+        "B. 验收合格、记录处理结果并闭环销缺",
+        "C. 等待下次巡视再确认",
+        "D. 将缺陷单直接作废"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：缺陷管理应形成发现、登记、处理、验收、闭环的全过程记录，处理完成后需验收并销缺",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998400
+    },
+    {
+      "id": "za_pv_exam4_s17",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #17",
+      "stem": "【笔试（四） · 单选 #17】\n巡视发现逆变器散热风扇故障，但站内同型号备件低于安全库存。合理的处理方式是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 因无备件不作任何记录",
+        "B. 登记缺陷，采取临时降温或降负荷等控制措施，并及时提出采购或调拨申请",
+        "C. 拆除其他运行设备的风扇临时代用",
+        "D. 隐瞒缺陷等待厂家下次到站"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：备件不足时应先登记缺陷并采取风险控制措施，同时及时申请采购或调拨，不能隐瞒或拆用运行设备部件",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998300
+    },
+    {
+      "id": "za_pv_exam4_s18",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #18",
+      "stem": "【笔试（四） · 单选 #18】\n运行日志、监控系统和电费结算表中的发电量数据不一致时，首先应（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 直接采用数值最大的数据",
+        "B. 核对统计口径、抄表时间、表计倍率及厂用电、线损等影响",
+        "C. 修改运行日志使数据一致",
+        "D. 不再分析差异"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：数据不一致应先核对统计口径、抄表时间、表计倍率及厂用电、线损等因素，不能随意改记录",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998200
+    },
+    {
+      "id": "za_pv_exam4_s19",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #19",
+      "stem": "【笔试（四） · 单选 #19】\n电网调度下达光伏电站限功率指令后，值班员正确做法是（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 先观察一段时间再执行",
+        "B. 立即执行，记录指令时间、内容和执行情况，并按规定汇报",
+        "C. 只通知检修人员，不调整运行方式",
+        "D. 擅自提高功率以增加发电量"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：调度指令应严格执行并做好记录、汇报，不得擅自拖延或改变运行方式",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998100
+    },
+    {
+      "id": "za_pv_exam4_s20",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 单选题 #20",
+      "stem": "【笔试（四） · 单选 #20】\n外包检修人员在光伏区未正确佩戴安全帽，运检人员发现后应（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 视而不见，避免影响合作关系",
+        "B. 立即制止并纠正，按规定记录、报告并纳入现场安全管理",
+        "C. 仅在工作结束后提醒",
+        "D. 让其继续作业，待领导检查再说"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：对外包作业现场违章应立即制止纠正，并按规定记录、报告，落实安全监护责任",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449998000
+    },
+    {
+      "id": "za_pv_exam4_m01",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（四） · 多选题 #1",
+      "stem": "【笔试（四） · 多选 #1】\n下列因素中，会影响渔光互补光伏电站实际发电量的有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 辐照度和组件温度",
+        "B. 组件表面遮挡、积灰",
+        "C. 组件衰减、隐裂和失配",
+        "D. 电网调度限功率"
+      ],
+      "answer": "ABCD",
+      "explanation": "标准答案：ABCD（多选、少选、错选均不得分）。\n解析：辐照度、温度、遮挡积灰、组件老化失配以及调度限功率均会影响电站实际发电量或上网电量",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997900
+    },
+    {
+      "id": "za_pv_exam4_m02",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（四） · 多选题 #2",
+      "stem": "【笔试（四） · 多选 #2】\n逆变器出现下列告警时，可能原因判断正确的有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 过温告警：散热风扇故障、通风不良或环境温度过高",
+        "B. 绝缘阻抗低：直流侧受潮、电缆破损或接地",
+        "C. 通讯中断：通信线松动、通信模块故障或地址配置错误",
+        "D. 限功率运行：调度指令、设备温度限制或并网点电压越限"
+      ],
+      "answer": "ABCD",
+      "explanation": "标准答案：ABCD（多选、少选、错选均不得分）。\n解析：过温、绝缘阻抗低、通讯中断和限功率运行均有其常见原因，应结合告警信息和现场检查综合判断",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997800
+    },
+    {
+      "id": "za_pv_exam4_m03",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（四） · 多选题 #3",
+      "stem": "【笔试（四） · 多选 #3】\n箱式变压器巡视检查应包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 油位、油温和渗漏情况",
+        "B. 运行声音、振动及异响",
+        "C. 套管、呼吸器和接地连接",
+        "D. 光伏组件EL检测"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：箱变巡视重点包括油位油温、渗漏、声音振动、套管、呼吸器和接地等；EL检测属于组件专项检测",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997700
+    },
+    {
+      "id": "za_pv_exam4_m04",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（四） · 多选题 #4",
+      "stem": "【笔试（四） · 多选 #4】\n集电线路跳闸后，查找故障可采取的措施有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 查看保护动作信息和故障录波",
+        "B. 对线路进行分段绝缘电阻测试",
+        "C. 按规程和调度指令进行分段试送或巡线检查",
+        "D. 不检查保护信息直接全线强送"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：故障查找应依据保护信息、绝缘测试和分段检查进行，严禁不检查保护信息盲目强送",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997600
+    },
+    {
+      "id": "za_pv_exam4_m05",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（四） · 多选题 #5",
+      "stem": "【笔试（四） · 多选 #5】\n光伏电站设备检修工作票中，常见的安全措施包括（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 停电",
+        "B. 验电",
+        "C. 装设接地线或合接地开关",
+        "D. 悬挂标示牌、装设遮栏并锁闭相关开关"
+      ],
+      "answer": "ABCD",
+      "explanation": "标准答案：ABCD（多选、少选、错选均不得分）。\n解析：停电、验电、接地、悬挂标示牌、装设遮栏和防止误合闸均属于工作票常见安全措施",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997500
+    },
+    {
+      "id": "za_pv_exam4_m06",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（四） · 多选题 #6",
+      "stem": "【笔试（四） · 多选 #6】\n渔光互补电站水面光伏区巡检应遵守的要求有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 穿戴救生衣，穿防滑鞋",
+        "B. 两人及以上同行，保持通讯畅通",
+        "C. 使用检验合格的船只并控制载重",
+        "D. 为节省时间，遇雷雨大风可单独快速完成巡检"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：水面巡检必须落实防溺水、防滑、防雷雨大风等措施，恶劣天气不得冒险单独巡检",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997400
+    },
+    {
+      "id": "za_pv_exam4_m07",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（四） · 多选题 #7",
+      "stem": "【笔试（四） · 多选 #7】\n台风暴雨来临前，运检人员应重点落实的措施有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 检查排水泵、排水沟和集水井，清理漂浮物",
+        "B. 检查设备防雨防潮和接地情况",
+        "C. 加固临时设施，转移易飘落物品",
+        "D. 立即组织人员下水抢修漂浮组件"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：台风暴雨前应重点做好排水、防雨防潮、加固和应急准备，不能冒险下水抢修",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997300
+    },
+    {
+      "id": "za_pv_exam4_m08",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（四） · 多选题 #8",
+      "stem": "【笔试（四） · 多选 #8】\n关于设备缺陷管理，下列做法正确的有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 发现缺陷及时登记，记录现象、时间和发现人",
+        "B. 按危急、严重、一般等类别分类并跟踪处理",
+        "C. 处理后进行验收，形成闭环",
+        "D. 缺陷处理完成后无需验收，直接销缺"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：缺陷管理应做到及时登记、分类跟踪、处理验收和闭环销缺，不能未经确认直接销缺",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997200
+    },
+    {
+      "id": "za_pv_exam4_m09",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（四） · 多选题 #9",
+      "stem": "【笔试（四） · 多选 #9】\n下列指标中，可用于光伏电站运行分析的有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 发电量、上网电量",
+        "B. 厂用电率",
+        "C. 等效利用小时数",
+        "D. 只统计发电量，不必关注厂用电和损失电量"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：发电量、上网电量、厂用电率、等效利用小时数等均为运行分析常用指标；只关注发电量不利于全面分析",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997100
+    },
+    {
+      "id": "za_pv_exam4_m10",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "multiple",
+      "anchor": "笔试（四） · 多选题 #10",
+      "stem": "【笔试（四） · 多选 #10】\n规范填写运行日志时，应包含的内容有（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 运行方式、设备状态和操作内容",
+        "B. 异常现象、处理过程及结果",
+        "C. 调度指令、工作票和操作票执行情况",
+        "D. 个人感受和未经核实的传闻"
+      ],
+      "answer": "ABC",
+      "explanation": "标准答案：ABC（多选、少选、错选均不得分）。\n解析：运行日志应客观记录运行方式、设备状态、操作、异常处理及调度指令执行情况，不能写入未经核实内容",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "多选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449997000
+    },
+    {
+      "id": "za_pv_exam4_j01",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 判断题 #1",
+      "stem": "【笔试（四） · 判断 #1】\n厂用电率等于厂用电量除以上网电量（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B（错误）。\n解析：厂用电率通常按厂用电量除以发电量计算，不是除以上网电量",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996900
+    },
+    {
+      "id": "za_pv_exam4_j02",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 判断题 #2",
+      "stem": "【笔试（四） · 判断 #2】\n逆变器发出绝缘阻抗低告警时，只要发电未中断，可反复复位后继续运行（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B（错误）。\n解析：绝缘阻抗低可能涉及直流侧受潮、破损或接地，应检查排除后按规程处理，不能反复复位强行运行",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996800
+    },
+    {
+      "id": "za_pv_exam4_j03",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 判断题 #3",
+      "stem": "【笔试（四） · 判断 #3】\n工作许可手续未办理前，工作班成员不得进入检修设备区域开展工作（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A（正确）。\n解析：依据电力安全工作规程，工作票所列安全措施未全部执行、工作许可手续未办理完成前，检修设备视为仍处于运行或备用状态，工作班成员擅自进入检修设备区域属于严重违章。必须由工作许可人与工作负责人共同确认安全措施落实到位、办理许可手续并履行交底签名后，方可开始工作，故该说法正确",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996700
+    },
+    {
+      "id": "za_pv_exam4_j04",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 判断题 #4",
+      "stem": "【笔试（四） · 判断 #4】\n渔光互补水面光伏区巡检遇雷雨天气，应停止水面作业并撤离至安全区域（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A（正确）。\n解析：雷雨天气水面作业存在触电、翻船等风险，应停止作业并撤离至安全区域",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996600
+    },
+    {
+      "id": "za_pv_exam4_j05",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "笔试（四） · 判断题 #5",
+      "stem": "【笔试（四） · 判断 #5】\n缺陷处理完成后设备恢复运行即可，不必验收和闭环销缺（ ）",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 正确（√）",
+        "B. 错误（×）"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B（错误）。\n解析：缺陷处理后应进行验收，记录处理结果并闭环销缺，形成完整管理痕迹",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "判断题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996500
+    },
+    {
+      "id": "za_pv_exam4_sa01",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "subjective",
+      "anchor": "笔试（四） · 简答题 #1",
+      "stem": "【笔试（四） · 简答题 #1（10分）】\n诏安四都渔光互补光伏电站计划对2号箱式变压器进行本体渗油处理，需停电作业。请说明该检修工作开工前应完成的工作票办理流程，并列出停电、验电、接地及防误闭锁等关键安全措施布置要点。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [],
+      "answer": "参考要点及评分建议（见解析）",
+      "explanation": "1. 参考答案：1.流程：工作负责人提前办理第一种工作票，写明工作任务、地点、时间、人员及安全措施，经工作票签发人签发、值班负责人许可；核对设备双重名称，履行许可、交底、签字手续后方可开工，完工后办理终结。2.停电措施：断开箱变高低压侧开关及隔离开关，拉开直流操作电源，确认各侧有明显断开点并悬挂标示牌。3.验电接地：在停电设备各侧验电，确认无电压后装设接地线（合接地开关），接地端可靠连接。4.防误与防护：检查防误闭锁装置完好，装设围栏并设专责监护人，作业前进行危险点交底。\n评分建议：流程完整（工作票办理、许可、交底、终结）得4分；停电与验电接地措施准确得4分；防误闭锁、围栏监护等措施得2分。",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "简答题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996400
+    },
+    {
+      "id": "za_pv_exam4_sa02",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "subjective",
+      "anchor": "笔试（四） · 简答题 #2",
+      "stem": "【笔试（四） · 简答题 #2（10分）】\n某月运行分析发现，逆变器上报的发电量与关口表上网电量差值明显偏大，且部分逆变器存在通讯中断记录。请指出该异常可能对应的运行管理问题，并说明核实与闭环处理的基本做法。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [],
+      "answer": "参考要点及评分建议（见解析）",
+      "explanation": "2. 参考答案：1.可能问题：通讯中断造成数据缺失或补采错误，汇流箱、逆变器计量口径不一致，表计误差或线损统计有误，亦可能存在缺陷未及时登记。2.核实：调取逆变器、汇流箱、关口表数据与运行日志、检修记录逐项比对，检查通讯链路和表计校验情况，现场核查异常设备。3.闭环：将问题登记缺陷单并分类定级，落实责任人和处理时限，处理后复核数据并更新台账。4.改进：形成月度分析说明，完善数据核对与通讯巡检机制，防止同类问题重复发生。\n评分建议：问题判断准确、覆盖数据与设备两方面得4分；核实比对做法具体得3分；缺陷登记闭环与改进措施得3分。",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "简答题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996300
+    },
+    {
+      "id": "za_pv_exam4_case01",
+      "materialId": "mat_za_pv_exam4",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "subjective",
+      "anchor": "笔试（四） · 案例分析题",
+      "stem": "【笔试（四） · 案例分析大题（15分）】\n台风暴雨过后，某渔光互补光伏电站监控显示3号逆变器报“绝缘阻抗低”并停机，某汇流箱一支路电流为0。运检人员现场发现水面浮筒局部倾斜、组件表面泥污并疑似热斑；一名外包检修人员未办理工作票、未穿救生衣，正准备乘船更换汇流箱熔断器。值班记录将缺陷记为“通讯中断”，当月电量报表仍按正常发电统计。请指出存在的问题，说明判断依据，并提出处置与整改措施。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [],
+      "answer": "故障分析、安规处置与闭环要点（见解析）",
+      "explanation": "参考答案：分析结论：3号逆变器绝缘阻抗低并停机，伴浮筒倾斜、组件泥污热斑，存在受潮、电缆破损及溺水触电风险；外包人员无票、未穿救生衣作业属严重违章；缺陷记为通讯中断且电量按正常统计，造成记录与数据失真。关键依据：安规两票三制、涉水作业防护、缺陷闭环和数据准确性要求。处理措施：立即制止违章并撤离，设警戒；办理工作票，停电验电接地，穿救生衣乘合规船只检查汇流箱密封、电缆接头和组件绝缘，清洗或更换受损组件；绝缘测试合格后送电；更正缺陷单和电量统计，核算损失电量；开展外包教育和防汛特巡。\n评分建议：准确指出绝缘低、浮筒倾斜、热斑、无票无救生衣、记录数据不实等要点，6分。2.处置含制止违章、工作票、停电验电接地、涉水防护、绝缘测试送电，5分。3.整改含缺陷闭环、数据更正、外包教育、防汛特巡，4分。",
+      "tags": [
+        "笔试四",
+        "光伏运检",
+        "案例分析"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449996200
+    },
+    {
+      "id": "za_pv_cul_q01",
+      "materialId": "mat_za_pv_culture",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "企业文化自测 #1",
+      "stem": "【诏安闽投光伏 · 企业文化 #1】\n关于“企业文化根基与定位”，下列说法正确的是（ ）。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 体现企业文化根基与定位在企业日常经营和服务中的具体要求。",
+        "B. 主要指员工个人薪酬福利安排。",
+        "C. 主要指办公考勤和内部请假制度。",
+        "D. 主要指单一活动的短期销售指标。"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：企业文化根基与定位应结合正文中“福建诏安闽投光伏发电有限公司由福建投资集团权属中闽能源控”等内容理解。",
+      "tags": [
+        "企业文化",
+        "诏安闽投光伏",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449949900
+    },
+    {
+      "id": "za_pv_cul_q02",
+      "materialId": "mat_za_pv_culture",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "企业文化自测 #2",
+      "stem": "【诏安闽投光伏 · 企业文化 #2】\n关于“企业使命导向”，下列说法正确的是（ ）。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 主要指员工个人薪酬福利安排。",
+        "B. 主要指办公考勤和内部请假制度。",
+        "C. 主要指单一活动的短期销售指标。",
+        "D. 体现企业使命导向在企业日常经营和服务中的具体要求。"
+      ],
+      "answer": "D",
+      "explanation": "标准答案：D。\n解析：企业使命导向应结合正文中“公司将光伏发电项目开发、建设与运营作为主责主业，承担国有”等内容理解。",
+      "tags": [
+        "企业文化",
+        "诏安闽投光伏",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449949800
+    },
+    {
+      "id": "za_pv_cul_q03",
+      "materialId": "mat_za_pv_culture",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "企业文化自测 #3",
+      "stem": "【诏安闽投光伏 · 企业文化 #3】\n关于“企业愿景导向”，下列说法正确的是（ ）。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 主要指办公考勤和内部请假制度。",
+        "B. 主要指单一活动的短期销售指标。",
+        "C. 体现企业愿景导向在企业日常经营和服务中的具体要求。",
+        "D. 主要指员工个人薪酬福利安排。"
+      ],
+      "answer": "C",
+      "explanation": "标准答案：C。\n解析：企业愿景导向应结合正文中“公司以诏安四都80MW渔光互补光伏电站项目为重点，扎根诏”等内容理解。",
+      "tags": [
+        "企业文化",
+        "诏安闽投光伏",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449949700
+    },
+    {
+      "id": "za_pv_cul_q04",
+      "materialId": "mat_za_pv_culture",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "企业文化自测 #4",
+      "stem": "【诏安闽投光伏 · 企业文化 #4】\n关于“企业精神导向”，下列说法正确的是（ ）。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 主要指单一活动的短期销售指标。",
+        "B. 体现企业精神导向在企业日常经营和服务中的具体要求。",
+        "C. 主要指员工个人薪酬福利安排。",
+        "D. 主要指办公考勤和内部请假制度。"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：企业精神导向应结合正文中“公司企业文化强调责任意识、纪律意识和执行意识，要求员工在”等内容理解。",
+      "tags": [
+        "企业文化",
+        "诏安闽投光伏",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449949600
+    },
+    {
+      "id": "za_pv_cul_q05",
+      "materialId": "mat_za_pv_culture",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "企业文化自测 #5",
+      "stem": "【诏安闽投光伏 · 企业文化 #5】\n关于“核心价值观导向”，下列说法正确的是（ ）。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 体现核心价值观导向在企业日常经营和服务中的具体要求。",
+        "B. 主要指员工个人薪酬福利安排。",
+        "C. 主要指办公考勤和内部请假制度。",
+        "D. 主要指单一活动的短期销售指标。"
+      ],
+      "answer": "A",
+      "explanation": "标准答案：A。\n解析：核心价值观导向应结合正文中“坚持生命至上、安全第一，把防触电、防溺水、防高处坠落、防”等内容理解。",
+      "tags": [
+        "企业文化",
+        "诏安闽投光伏",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449949500
+    },
+    {
+      "id": "za_pv_cul_q06",
+      "materialId": "mat_za_pv_culture",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "企业文化自测 #6",
+      "stem": "【诏安闽投光伏 · 企业文化 #6】\n关于“发展理念”，下列说法正确的是（ ）。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 主要指员工个人薪酬福利安排。",
+        "B. 主要指办公考勤和内部请假制度。",
+        "C. 主要指单一活动的短期销售指标。",
+        "D. 体现企业推进主业提升、质量优化和持续发展的思路。"
+      ],
+      "answer": "D",
+      "explanation": "标准答案：D。\n解析：发展理念应结合正文中“公司发展理念体现绿色发展、生态友好和土地复合利用导向，渔”等内容理解。",
+      "tags": [
+        "企业文化",
+        "诏安闽投光伏",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449949400
+    },
+    {
+      "id": "za_pv_cul_q07",
+      "materialId": "mat_za_pv_culture",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "企业文化自测 #7",
+      "stem": "【诏安闽投光伏 · 企业文化 #7】\n关于“经营管理理念”，下列说法正确的是（ ）。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 主要指办公考勤和内部请假制度。",
+        "B. 主要指单一活动的短期销售指标。",
+        "C. 体现企业在制度、流程、协同和结果方面的管理要求。",
+        "D. 主要指员工个人薪酬福利安排。"
+      ],
+      "answer": "C",
+      "explanation": "标准答案：C。\n解析：经营管理理念应结合正文中“公司依托国有上市公司体系开展规范治理，强调安全生产责任、”等内容理解。",
+      "tags": [
+        "企业文化",
+        "诏安闽投光伏",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449949300
+    },
+    {
+      "id": "za_pv_cul_q08",
+      "materialId": "mat_za_pv_culture",
+      "folderId": "fld_fjtz_zhaoan_pv",
+      "type": "single",
+      "anchor": "企业文化自测 #8",
+      "stem": "【诏安闽投光伏 · 企业文化 #8】\n关于“党建文化与责任担当”，下列说法正确的是（ ）。",
+      "stemImgAsset": "",
+      "stemImgMediaId": "",
+      "options": [
+        "A. 主要指单一活动的短期销售指标。",
+        "B. 体现党建文化与责任担当在企业日常经营和服务中的具体要求。",
+        "C. 主要指员工个人薪酬福利安排。",
+        "D. 主要指办公考勤和内部请假制度。"
+      ],
+      "answer": "B",
+      "explanation": "标准答案：B。\n解析：党建文化与责任担当应结合正文中“公司党建文化融入国有企业政治属性和责任担当，强调政治素质”等内容理解。",
+      "tags": [
+        "企业文化",
+        "诏安闽投光伏",
+        "单选题"
+      ],
+      "isWrong": false,
+      "attempts": 0,
+      "lastChoice": "",
+      "updatedAt": 1796449949200
+    }
+  ]
+}

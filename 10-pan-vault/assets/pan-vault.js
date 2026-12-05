@@ -316,7 +316,7 @@
   }
 
   function mergeBuiltinExamPacks(targetState) {
-    const packs = [window.FJTZ_EXAM_PACK, window.FJTZ_INVEST_PACK].filter(
+    const packs = [window.FJTZ_EXAM_PACK, window.FJTZ_INVEST_PACK, window.FJTZ_ZHAOAN_PV_PACK].filter(
       (p) => p && p.packId && Array.isArray(p.materials)
     );
     if (!packs.length) return false;
@@ -3896,8 +3896,9 @@
           diskMatCnt > localMatCnt
         ) {
           state = data.state;
-          mergeBuiltinExamPacks(state);
+          const merged = mergeBuiltinExamPacks(state);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          if (merged) scheduleDiskSync();
           return true;
         }
       }
