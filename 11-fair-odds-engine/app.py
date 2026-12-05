@@ -53,6 +53,7 @@ for _stale_mod in (
     "src.data.leisu_guide",
     "src.data.odds_autofill",
     "src.data.understat_xg",
+    "src.data.overseas_scores",
     "src.models.lineup_adjuster",
     "src.backtest.bet_ledger",
     "src.pricing.htft",
@@ -1467,20 +1468,25 @@ with tab_ledger:
     tab4_sync_msg: tuple[str, str] | None = None
     with act_c1:
         if st.button(":material/fact_check: 立即拉取完场比分自动批改红黑 & 刷新平博收盘 CLV", type="primary", width="stretch"):
-            with st.spinner("正在拉取最新完场赛果并核对账本注单..."):
-                sync_res = service.sync_recent_finished_and_settle(days_back=7)
+            with st.spinner("正在直连体彩 + 海外公共赛果接口 (OpenLigaDB / ESPN) 核对账本注单..."):
+                sync_res = service.sync_recent_finished_and_settle(days_back=7, odds_api_key=odds_api_key)
                 if sync_res.get("fetched_fresh", 0) > 0:
                     cached_today_upcoming.clear()
             if sync_res["fetched_fresh"] == 0:
                 tab4_sync_msg = (
                     "warning",
                     f"已扫描本地完场库（检查待赛单 {sync_res['checked']} 笔 → 新批改 **{sync_res['settled']}** 笔 ｜ 刷新 CLV **{sync_res['clv_updated']}** 笔）。"
-                    "云端节点本次未从体彩网关拉取到新完场赛果，如比赛已结束可在下方「手动录比分结算 / 补录收盘赔率」直接输入比分一键批改！",
+                    "当前节点暂未从体彩或海外公共源匹配到新的已完场赛果（常见于比赛尚在进行或小众杯赛），可在下方「手动录比分结算」输入比分一键批改！",
                 )
             else:
+                src_note = (
+                    f"（含海外接口兜底 {sync_res['overseas_fetched']} 场）"
+                    if sync_res.get("overseas_fetched", 0) > 0
+                    else ""
+                )
                 tab4_sync_msg = (
                     "success",
-                    f"已同步最新完场 {sync_res['fetched_fresh']} 场 → 检查待赛单 {sync_res['checked']} 笔 → "
+                    f"已同步完场 {sync_res['fetched_fresh']} 场{src_note} → 检查待赛单 {sync_res['checked']} 笔 → "
                     f"新批改完场 **{sync_res['settled']}** 笔 ｜ 刷新临场收盘 CLV **{sync_res['clv_updated']}** 笔！",
                 )
     if tab4_sync_msg:
@@ -1488,6 +1494,10 @@ with tab_ledger:
             st.warning(tab4_sync_msg[1])
         else:
             st.success(tab4_sync_msg[1])
+
+    st.caption(
+        "云端提示：Streamlit Cloud 每次更新代码或休眠重启后会重置临时容器磁盘，重要注单建议点击上方『导出完整实盘审计账本 CSV』保存，重启后可在下方一键导入恢复。"
+    )
 
     with BetLedgerStore(service.db_path) as ledger_ui:
         ldg_summary = ledger_ui.get_summary()
@@ -1659,6 +1669,17 @@ with tab_ledger:
                     if st.button(":material/delete: 删除该笔注单", width="stretch"):
                         ledger_ui.delete_bet(sel_bid)
                         st.rerun()
+
+        with st.expander(":material/upload_file: 导入 / 恢复账本备份 (CSV)", expanded=False):
+            ldg_up = st.file_uploader("上传此前导出的 `fair_odds_bet_ledger.csv`", type=["csv"], key="ldg_csv_restore")
+            if ldg_up is not None and st.button("执行账本无损恢复（自动去重）", key="ldg_csv_restore_btn"):
+                try:
+                    df_rest = pd.read_csv(ldg_up)
+                    res_imp = ledger_ui.import_from_dataframe(df_rest)
+                    st.success(f"账本恢复完成：新导入 {res_imp['inserted']} 笔，跳过重复/无效 {res_imp['skipped']} 笔！")
+                    st.rerun()
+                except Exception as exc:
+                    st.error(f"账本 CSV 解析失败：{exc}")
 
 # ==================== Tab 5: 批量盘口导入扫描 ====================
 with tab_batch:

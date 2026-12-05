@@ -429,6 +429,84 @@ def test_clv_rematch_guard_and_leisu_year_rollover(monkeypatch, tmp_path: Path) 
     assert fxs[0].kickoff_time == datetime(2027, 1, 2, 20, 30)
 
 
+def test_overseas_score_fallback_and_ledger_csv_restore(monkeypatch, tmp_path: Path) -> None:
+    """验证海外公共比分接口（OpenLigaDB / ESPN）可命中『比勒费尔德 0:0 德累斯顿』并自动批改，且 CSV 恢复幂等去重。"""
+    import requests
+    from src.backtest.bet_ledger import BetLedgerStore
+    from src.data.overseas_scores import fetch_overseas_finished_scores_for_bets
+
+    class _FakeResp:
+        def __init__(self, payload, ok=True):
+            self._payload = payload
+            self.ok = ok
+
+        def json(self):
+            return self._payload
+
+    def _fake_get(url: str, *args, **kwargs):
+        if "openligadb.de/getmatchdata/bl2" in url:
+            return _FakeResp(
+                [
+                    {
+                        "matchID": 77101,
+                        "matchIsFinished": True,
+                        "matchDateTimeUTC": "2026-12-04T17:30:00Z",
+                        "team1": {"teamName": "DSC Arminia Bielefeld"},
+                        "team2": {"teamName": "Dynamo Dresden"},
+                        "matchResults": [
+                            {"resultTypeKind": "HalfTime", "pointsTeam1": 0, "pointsTeam2": 0},
+                            {"resultTypeKind": "After90Minutes", "pointsTeam1": 0, "pointsTeam2": 0},
+                        ],
+                    }
+                ]
+            )
+        return _FakeResp({"events": []})
+
+    monkeypatch.setattr(requests, "get", _fake_get)
+
+    db_file = tmp_path / "overseas_test.db"
+    with BetLedgerStore(db_file) as ldg:
+        bid = ldg.record_bet(
+            kickoff_time=datetime(2026, 12, 5, 1, 30),
+            league_pool="GLOBAL_CLUB",
+            competition="德乙",
+            home_team="比勒费尔德",
+            away_team="德累斯顿",
+            market="hhad",
+            selection_code="HA",
+            selection_label="让负 (-1)",
+            line=-1.0,
+            model_prob=0.53,
+            fair_odds=1.88,
+            taken_odds=1.97,
+            stake=100.0,
+        )
+        pending = ldg.list_pending_dicts()
+        recs = fetch_overseas_finished_scores_for_bets(pending)
+        assert len(recs) == 1
+        assert recs[0].home_goals == 0 and recs[0].away_goals == 0 and recs[0].ht_home_goals == 0
+
+    with FairOddsStore(db_file) as m_store:
+        m_store.upsert_matches(recs)
+
+    with BetLedgerStore(db_file) as ldg:
+        st_res = ldg.auto_settle_pending_bets()
+        assert st_res["settled"] == 1
+        exported = ldg.list_dataframe()
+        row = exported[exported["bet_id"] == bid].iloc[0]
+        assert row["status"] == "WIN" and float(row["pnl"]) == 97.0
+
+        # 验证幂等恢复：重复导入相同 CSV 不会产生重复单；导入到空库可无损还原
+        dup_res = ldg.import_from_dataframe(exported)
+        assert dup_res["inserted"] == 0
+
+    db_restore = tmp_path / "restored.db"
+    with BetLedgerStore(db_restore) as ldg2:
+        imp_res = ldg2.import_from_dataframe(exported)
+        assert imp_res["inserted"] == 1
+        assert len(ldg2.list_dataframe()) == 1
+
+
 def test_streamlit_app_7_tabs_headless_smoke() -> None:
     """验证集成全部 4 项机构级升级与 7 大页签后的 app.py 无头渲染 0 异常。"""
     from streamlit.testing.v1 import AppTest

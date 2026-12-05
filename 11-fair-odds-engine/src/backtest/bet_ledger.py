@@ -497,6 +497,117 @@ class BetLedgerStore:
             self._conn.commit()
         return updated
 
+    def list_pending_dicts(self) -> list[dict[str, Any]]:
+        rows = self._conn.execute(
+            "SELECT * FROM bet_ledger WHERE status = 'PENDING' ORDER BY kickoff_time DESC, bet_id DESC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def import_from_dataframe(self, df: pd.DataFrame) -> dict[str, int]:
+        """从导出的实盘账本 CSV 幂等恢复注单记录（自动按时间+对阵+玩法+方向+赔率去重）。"""
+        req_cols = {"kickoff_time", "home_team", "away_team", "market", "selection_code", "taken_odds"}
+        if df.empty or not req_cols.issubset(df.columns):
+            return {"inserted": 0, "skipped": len(df)}
+
+        existing = {
+            (
+                str(r["kickoff_time"])[:16],
+                str(r["home_team"]).strip(),
+                str(r["away_team"]).strip(),
+                str(r["market"]).lower(),
+                str(r["selection_code"]).strip(),
+                round(float(r["taken_odds"]), 3),
+            )
+            for r in self._conn.execute(
+                "SELECT kickoff_time, home_team, away_team, market, selection_code, taken_odds FROM bet_ledger"
+            ).fetchall()
+        }
+
+        inserted = 0
+        skipped = 0
+        for _, row in df.iterrows():
+            ko_raw = str(row.get("kickoff_time") or "").strip()
+            h = str(row.get("home_team") or "").strip()
+            a = str(row.get("away_team") or "").strip()
+            mkt = str(row.get("market") or "").lower().strip()
+            code = str(row.get("selection_code") or "").strip()
+            try:
+                taken = float(row.get("taken_odds"))
+            except (TypeError, ValueError):
+                skipped += 1
+                continue
+            if not (ko_raw and h and a and mkt and code) or taken <= 1.0:
+                skipped += 1
+                continue
+
+            sig = (ko_raw[:16], h, a, mkt, code, round(taken, 3))
+            if sig in existing:
+                skipped += 1
+                continue
+            existing.add(sig)
+
+            ln = _parse_line_value(row.get("line"))
+            prob = float(row["model_prob"]) if pd.notna(row.get("model_prob")) else round(1.0 / taken, 4)
+            fair = float(row["fair_odds"]) if pd.notna(row.get("fair_odds")) else round(taken, 3)
+            ev_p = float(row["ev_at_placement"]) if pd.notna(row.get("ev_at_placement")) else round(prob * taken - 1.0, 4)
+            co = float(row["closing_odds"]) if pd.notna(row.get("closing_odds")) else None
+            clv = float(row["clv_pct"]) if pd.notna(row.get("clv_pct")) else None
+            stk = float(row["stake"]) if pd.notna(row.get("stake")) else 100.0
+            status = str(row.get("status") or "PENDING").strip() or "PENDING"
+            pnl_v = float(row["pnl"]) if pd.notna(row.get("pnl")) else None
+            fs_v = str(row["final_score"]).strip() if pd.notna(row.get("final_score")) else None
+            hs_v = str(row["ht_score"]).strip() if pd.notna(row.get("ht_score")) else None
+            set_at = str(row["settled_at"]).strip() if pd.notna(row.get("settled_at")) else None
+            notes = str(row["notes"]) if pd.notna(row.get("notes")) else "账本备份恢复"
+            m_key = str(row["match_key"]).strip() if pd.notna(row.get("match_key")) else ""
+            if not m_key:
+                try:
+                    m_key = build_bet_match_key(datetime.fromisoformat(ko_raw), h, a, mkt, code, ln)
+                except Exception:
+                    m_key = f"{ko_raw[:10]}::{h}::{a}::{mkt}::{code}::none"
+
+            self._conn.execute(
+                """
+                INSERT INTO bet_ledger (
+                    created_at, match_key, kickoff_time, league_pool, competition, home_team, away_team,
+                    market, selection_code, selection_label, line, model_prob, fair_odds,
+                    taken_odds, ev_at_placement, closing_odds, clv_pct, stake, status,
+                    pnl, final_score, ht_score, settled_at, notes
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                """,
+                (
+                    str(row.get("created_at") or bjt_now_naive().strftime("%Y-%m-%dT%H:%M:%S")),
+                    m_key,
+                    ko_raw,
+                    str(row.get("league_pool") or "GLOBAL_CLUB"),
+                    str(row.get("competition") or "足彩"),
+                    h,
+                    a,
+                    mkt,
+                    code,
+                    str(row.get("selection_label") or code),
+                    ln,
+                    prob,
+                    fair,
+                    taken,
+                    ev_p,
+                    co,
+                    clv,
+                    stk,
+                    status,
+                    pnl_v,
+                    fs_v,
+                    hs_v,
+                    set_at,
+                    notes,
+                ),
+            )
+            inserted += 1
+
+        if inserted > 0:
+            self._conn.commit()
+        return {"inserted": inserted, "skipped": skipped}
+
     def list_dataframe(self) -> pd.DataFrame:
         rows = self._conn.execute("SELECT * FROM bet_ledger ORDER BY kickoff_time DESC, bet_id DESC").fetchall()
         if not rows:

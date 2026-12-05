@@ -186,9 +186,27 @@ class FairOddsPricingService:
             total_intl = store.count("GLOBAL_INTL")
 
         xg_sync = enrich_global_club_from_local_pools(self.db_path, persist_to_db=True)
+        overseas_cnt = 0
         with BetLedgerStore(self.db_path) as ledger:
             ledger.refresh_closing_odds_from_live_cache(self.data_dir)
             settle_stats = ledger.auto_settle_pending_bets()
+            rem_pending = ledger.list_pending_dicts()
+
+        if rem_pending:
+            from .data.odds_autofill import load_saved_odds_api_key
+            from .data.overseas_scores import fetch_overseas_finished_scores_for_bets
+
+            overseas_recs = fetch_overseas_finished_scores_for_bets(
+                rem_pending,
+                odds_api_key=load_saved_odds_api_key(self.data_dir),
+            )
+            if overseas_recs:
+                overseas_cnt = len(overseas_recs)
+                with FairOddsStore(self.db_path) as store:
+                    upserted += store.upsert_matches(overseas_recs)
+                with BetLedgerStore(self.db_path) as ledger:
+                    s2 = ledger.auto_settle_pending_bets()
+                    settle_stats["settled"] += s2["settled"]
 
         self._fitted_leagues.pop("GLOBAL_CLUB", None)
         self._fitted_leagues.pop("GLOBAL_INTL", None)
@@ -196,16 +214,17 @@ class FairOddsPricingService:
         self._rt_collector.fetch_today_upcoming(use_cache_first=False)
         fetch_leisu_guide_fixtures(cache_dir=self.data_dir, use_cache_first=False)
         return {
-            "fetched_fresh": len(fresh),
+            "fetched_fresh": len(fresh) + overseas_cnt,
             "upserted_total": upserted,
             "global_club_matches": total_club,
             "global_intl_matches": total_intl,
             "cross_pool_xg_matched": xg_sync["matched_xg"],
             "ledger_settled": settle_stats["settled"],
+            "overseas_fetched": overseas_cnt,
         }
 
-    def sync_recent_finished_and_settle(self, days_back: int = 7) -> dict[str, int]:
-        """轻量级账本专用同步：极速拉取近 N 天刚完场赛果入库并立即自动批改所有待开奖注单。"""
+    def sync_recent_finished_and_settle(self, days_back: int = 7, odds_api_key: str = "") -> dict[str, int]:
+        """轻量级账本专用同步：极速拉取近 N 天刚完场赛果入库（含海外节点 OpenLigaDB/ESPN 自动兜底）并自动批改待开奖注单。"""
         fresh = self._rt_collector.fetch_finished_matches(days_back=days_back, include_live_finished=True)
         upserted = 0
         if fresh:
@@ -218,9 +237,30 @@ class FairOddsPricingService:
         with BetLedgerStore(self.db_path) as ledger:
             clv_updated = ledger.refresh_closing_odds_from_live_cache(self.data_dir)
             settle_stats = ledger.auto_settle_pending_bets()
+            rem_pending = ledger.list_pending_dicts()
+
+        overseas_cnt = 0
+        if rem_pending:
+            from .data.odds_autofill import load_saved_odds_api_key
+            from .data.overseas_scores import fetch_overseas_finished_scores_for_bets
+
+            eff_key = odds_api_key.strip() or load_saved_odds_api_key(self.data_dir)
+            overseas_recs = fetch_overseas_finished_scores_for_bets(rem_pending, odds_api_key=eff_key)
+            if overseas_recs:
+                overseas_cnt = len(overseas_recs)
+                with FairOddsStore(self.db_path) as store:
+                    upserted += store.upsert_matches(overseas_recs)
+                self._fitted_leagues.pop("GLOBAL_CLUB", None)
+                self._fitted_leagues.pop("GLOBAL_INTL", None)
+                self._asof_replay_cache.clear()
+                with BetLedgerStore(self.db_path) as ledger:
+                    s2 = ledger.auto_settle_pending_bets()
+                    settle_stats["settled"] += s2["settled"]
 
         return {
-            "fetched_fresh": len(fresh),
+            "fetched_fresh": len(fresh) + overseas_cnt,
+            "sporttery_fetched": len(fresh),
+            "overseas_fetched": overseas_cnt,
             "upserted": upserted,
             "clv_updated": clv_updated,
             "checked": settle_stats["checked"],
