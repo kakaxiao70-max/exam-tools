@@ -519,6 +519,55 @@ def test_overseas_score_fallback_and_ledger_csv_restore(monkeypatch, tmp_path: P
     ]:
         assert _team_matches_any(cn_or_fd, remote_en) is True
 
+    # 验证滚动归档去重：别名差异的『雷速推荐 浦和红钻 vs 名古屋鲸鱼』与『体彩 周六001 浦和红钻 vs 名古屋鲸八』合并为一条
+    from src.data.sporttery_realtime import UpcomingFixture
+
+    svc_dedup = FairOddsPricingService(tmp_path / "dedup_data")
+    (tmp_path / "dedup_data" / "raw_live").mkdir(parents=True, exist_ok=True)
+    ko_shared = datetime(2026, 12, 5, 13, 0)
+    monkeypatch.setattr("src.engine_service.bjt_now_naive", lambda: datetime(2026, 12, 5, 12, 0))
+    ls_old = UpcomingFixture(
+        match_id="LS_4555319",
+        match_num_str="雷速#5319",
+        competition="日职",
+        pool_code="GLOBAL_CLUB",
+        kickoff_time=ko_shared,
+        home_team="浦和红钻",
+        away_team="名古屋鲸鱼",
+        home_rank="日职联 10",
+        away_rank="日职联 12",
+        had_odds=None,
+        hhad_line=None,
+        hhad_odds=None,
+        ou25_implied_odds=None,
+        is_neutral_default=False,
+        source_tag="雷速推荐",
+        leisu_intel="浦和主场不败",
+    )
+    svc_dedup._merge_with_rolling_archive([ls_old], retention_hours=36.0)
+    jc_new = UpcomingFixture(
+        match_id="JC_2043248",
+        match_num_str="周六001",
+        competition="日职",
+        pool_code="GLOBAL_CLUB",
+        kickoff_time=ko_shared,
+        home_team="浦和红钻",
+        away_team="名古屋鲸八",
+        home_rank="",
+        away_rank="",
+        had_odds=(1.85, 3.30, 3.40),
+        hhad_line=-1.0,
+        hhad_odds=None,
+        ou25_implied_odds=None,
+        is_neutral_default=False,
+        source_tag="体彩",
+    )
+    merged_out = svc_dedup._merge_with_rolling_archive([jc_new], retention_hours=36.0)
+    assert len(merged_out) == 1
+    assert merged_out[0].match_id == "JC_2043248"
+    assert merged_out[0].home_team == "浦和红钻" and merged_out[0].away_team == "名古屋鲸八"
+    assert merged_out[0].source_tag == "体彩+雷速" and merged_out[0].leisu_intel == "浦和主场不败"
+
 
 def test_streamlit_app_7_tabs_headless_smoke() -> None:
     """验证集成全部 4 项机构级升级与 7 大页签后的 app.py 无头渲染 0 异常。"""

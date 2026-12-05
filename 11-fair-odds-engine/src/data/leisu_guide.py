@@ -59,6 +59,10 @@ LEISU_TEAM_ALIAS = {
     "热刺": "托特纳姆热刺",
     "埃尔沃斯贝格": "埃尔沃斯堡",
     "狼队": "伍尔弗汉普顿",
+    "名古屋鲸鱼": "名古屋鲸八",
+    "新泻天鹅": "新潟天鹅",
+    "西悉尼流浪者": "西悉尼漫步者",
+    "埃因霍温": "PSV埃因霍温",
 }
 
 # 扩展次级/区域联赛层级先验（用于从雷速 `新加坡联 2` / `中超 7` / `希腊超 2` 标签推断未知杯赛球队真实底蕴）
@@ -257,6 +261,10 @@ def _match_db_team_name(raw_name: str, db_teams: set[str]) -> str:
         candidates = [t for t in db_teams if (core in t or t in clean) and len(t) >= 2]
         if len(candidates) == 1:
             return candidates[0]
+    if len(clean) >= 3:
+        pref3 = [t for t in db_teams if len(t) >= 3 and t[:3] == clean[:3]]
+        if len(pref3) == 1:
+            return pref3[0]
     return aliased or clean
 
 
@@ -293,7 +301,12 @@ def merge_sporttery_and_leisu(
             if st_fx.source_tag == "雷速推荐":
                 continue
             dt_diff_min = abs((st_fx.kickoff_time - ls.kickoff_time).total_seconds()) / 60.0
-            if dt_diff_min <= 90 and (_teams_overlap(st_fx.home_team, ls_h) or _teams_overlap(st_fx.away_team, ls_a)):
+            both_overlap = _teams_overlap(st_fx.home_team, ls_h) and _teams_overlap(st_fx.away_team, ls_a)
+            same_comp_one = (
+                st_fx.competition == ls.competition
+                and (_teams_overlap(st_fx.home_team, ls_h) or _teams_overlap(st_fx.away_team, ls_a))
+            )
+            if dt_diff_min <= 90 and (both_overlap or same_comp_one):
                 matched_st = st_fx
                 break
 

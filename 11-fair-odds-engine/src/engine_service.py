@@ -25,6 +25,7 @@ import pandas as pd
 from .backtest.bet_ledger import BetLedgerStore
 from .data.football_data_uk import EXTRA_NEW_LEAGUES, FootballDataUKLoader, canonical_team_name
 from .data.leisu_guide import (
+    _teams_overlap,
     fetch_leisu_guide_fixtures,
     infer_prior_from_ranking_tag,
     merge_sporttery_and_leisu,
@@ -277,7 +278,37 @@ class FairOddsPricingService:
         now = bjt_now_naive()
         min_keep_time = now - timedelta(hours=retention_hours)
 
+        def _absorb_fields(primary: UpcomingFixture, secondary: UpcomingFixture) -> UpcomingFixture:
+            if primary.had_odds is None and secondary.had_odds is not None:
+                primary.had_odds = secondary.had_odds
+            if primary.hhad_odds is None and secondary.hhad_odds is not None:
+                primary.hhad_line = secondary.hhad_line
+                primary.hhad_odds = secondary.hhad_odds
+            if primary.hafu_odds is None and secondary.hafu_odds is not None:
+                primary.hafu_odds = secondary.hafu_odds
+            if not primary.leisu_intel and secondary.leisu_intel:
+                primary.leisu_intel = secondary.leisu_intel
+            if not primary.home_rank and secondary.home_rank:
+                primary.home_rank = secondary.home_rank
+            if not primary.away_rank and secondary.away_rank:
+                primary.away_rank = secondary.away_rank
+            if "体彩" in primary.source_tag and ("雷速" in secondary.source_tag or secondary.leisu_intel or secondary.home_rank):
+                primary.source_tag = "体彩+雷速"
+            return primary
+
+        def _is_same_fixture(f1: UpcomingFixture, f2: UpcomingFixture) -> bool:
+            if abs((f1.kickoff_time - f2.kickoff_time).total_seconds()) > 90 * 60:
+                return False
+            both = _teams_overlap(f1.home_team, f2.home_team) and _teams_overlap(f1.away_team, f2.away_team)
+            same_comp_one = (
+                f1.competition == f2.competition
+                and (_teams_overlap(f1.home_team, f2.home_team) or _teams_overlap(f1.away_team, f2.away_team))
+            )
+            return both or same_comp_one
+
+        # 将体彩/融合场次优先、雷速独立推荐其次，统一去重并合并别名错位残留项
         by_key: dict[str, UpcomingFixture] = {}
+        combined_stream: list[UpcomingFixture] = []
         if archive_path.exists():
             try:
                 raw_list = json.loads(archive_path.read_text(encoding="utf-8"))
@@ -285,49 +316,56 @@ class FairOddsPricingService:
                     kt = to_bjt_aware(datetime.fromisoformat(item["kickoff_time"])).replace(tzinfo=None)
                     if kt < min_keep_time:
                         continue
-                    fx_old = UpcomingFixture(
-                        match_id=item["match_id"],
-                        match_num_str=item["match_num_str"],
-                        competition=item["competition"],
-                        pool_code=item["pool_code"],
-                        kickoff_time=kt,
-                        home_team=item["home_team"],
-                        away_team=item["away_team"],
-                        home_rank=item.get("home_rank", ""),
-                        away_rank=item.get("away_rank", ""),
-                        had_odds=tuple(item["had_odds"]) if item.get("had_odds") else None,  # type: ignore[arg-type]
-                        hhad_line=item.get("hhad_line"),
-                        hhad_odds=tuple(item["hhad_odds"]) if item.get("hhad_odds") else None,  # type: ignore[arg-type]
-                        ou25_implied_odds=tuple(item["ou25_implied_odds"]) if item.get("ou25_implied_odds") else None,  # type: ignore[arg-type]
-                        is_neutral_default=bool(item.get("is_neutral_default", False)),
-                        source_tag=item.get("source_tag", "体彩"),
-                        leisu_intel=item.get("leisu_intel", ""),
-                        hafu_odds=item.get("hafu_odds"),
+                    combined_stream.append(
+                        UpcomingFixture(
+                            match_id=item["match_id"],
+                            match_num_str=item["match_num_str"],
+                            competition=item["competition"],
+                            pool_code=item["pool_code"],
+                            kickoff_time=kt,
+                            home_team=item["home_team"],
+                            away_team=item["away_team"],
+                            home_rank=item.get("home_rank", ""),
+                            away_rank=item.get("away_rank", ""),
+                            had_odds=tuple(item["had_odds"]) if item.get("had_odds") else None,  # type: ignore[arg-type]
+                            hhad_line=item.get("hhad_line"),
+                            hhad_odds=tuple(item["hhad_odds"]) if item.get("hhad_odds") else None,  # type: ignore[arg-type]
+                            ou25_implied_odds=tuple(item["ou25_implied_odds"]) if item.get("ou25_implied_odds") else None,  # type: ignore[arg-type]
+                            is_neutral_default=bool(item.get("is_neutral_default", False)),
+                            source_tag=item.get("source_tag", "体彩"),
+                            leisu_intel=item.get("leisu_intel", ""),
+                            hafu_odds=item.get("hafu_odds"),
+                        )
                     )
-                    k = f"{kt.strftime('%Y-%m-%d')}::{fx_old.home_team}::{fx_old.away_team}"
-                    by_key[k] = fx_old
             except Exception:
                 pass
 
-        for fx in fresh_fixtures:
+        for fx in combined_stream + list(fresh_fixtures):
             k = f"{fx.kickoff_time.strftime('%Y-%m-%d')}::{fx.home_team}::{fx.away_team}"
-            prev = by_key.get(k)
-            if prev is not None:
-                # 若新抓数据中体彩已停售无赔率，保留归档里的赛前最后一口赔率与情报
-                if fx.had_odds is None and prev.had_odds is not None:
-                    fx.had_odds = prev.had_odds
-                if fx.hhad_odds is None and prev.hhad_odds is not None:
-                    fx.hhad_line = prev.hhad_line
-                    fx.hhad_odds = prev.hhad_odds
-                if fx.hafu_odds is None and prev.hafu_odds is not None:
-                    fx.hafu_odds = prev.hafu_odds
-                if not fx.leisu_intel and prev.leisu_intel:
-                    fx.leisu_intel = prev.leisu_intel
-                if not fx.home_rank and prev.home_rank:
-                    fx.home_rank = prev.home_rank
-                if not fx.away_rank and prev.away_rank:
-                    fx.away_rank = prev.away_rank
-            by_key[k] = fx
+            prev_key: str | None = k if k in by_key else None
+            if prev_key is None:
+                for cand_k, cand_fx in by_key.items():
+                    if _is_same_fixture(fx, cand_fx):
+                        prev_key = cand_k
+                        break
+
+            if prev_key is None:
+                by_key[k] = fx
+                continue
+
+            prev_fx = by_key[prev_key]
+            # 体彩/体彩+雷速 永远优先于纯雷速推荐（避免同场出现“体彩+雷速”和过期“雷速#xxxx”两条并存）
+            fx_is_st = fx.source_tag != "雷速推荐"
+            prev_is_st = prev_fx.source_tag != "雷速推荐"
+            if fx_is_st and not prev_is_st:
+                del by_key[prev_key]
+                by_key[k] = _absorb_fields(fx, prev_fx)
+            elif prev_is_st and not fx_is_st:
+                by_key[prev_key] = _absorb_fields(prev_fx, fx)
+            else:
+                # 同源更新：保留最新抓到的记录并继承归档里的最后一口赔率/情报
+                del by_key[prev_key]
+                by_key[k] = _absorb_fields(fx, prev_fx)
 
         merged_all = [f for f in by_key.values() if f.kickoff_time >= min_keep_time]
         merged_all.sort(key=lambda x: (x.kickoff_time, x.match_num_str))

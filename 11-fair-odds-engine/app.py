@@ -109,13 +109,13 @@ st.set_page_config(
 
 
 @st.cache_resource
-def get_pricing_service(_ver: int = 15) -> FairOddsPricingService:
+def get_pricing_service(_ver: int = 16) -> FairOddsPricingService:
     """初始化精算服务（版本键联动刷新，避免热重载后旧服务持有过期类引用）。"""
     return FairOddsPricingService(ENGINE_ROOT / "data")
 
 
 @st.cache_data(ttl=180)
-def _cached_today_upcoming_dicts(_ver: int = 15) -> list[dict]:
+def _cached_today_upcoming_dicts(_ver: int = 16) -> list[dict]:
     """以纯基础字典列表缓存今日全球实时待赛列表，彻底杜绝热重载后 dataclass Pickle 序列化报错。"""
     return [asdict(f) for f in get_pricing_service().fetch_today_upcoming(include_leisu=True)]
 
