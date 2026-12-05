@@ -506,6 +506,19 @@ def test_overseas_score_fallback_and_ledger_csv_restore(monkeypatch, tmp_path: P
         assert imp_res["inserted"] == 1
         assert len(ldg2.list_dataframe()) == 1
 
+    from src.data.overseas_scores import _team_matches_any
+
+    for cn_or_fd, remote_en in [
+        ("PSV埃因霍温", "PSV Eindhoven"),
+        ("特温特", "FC Twente"),
+        ("仁川联", "Incheon United"),
+        ("西悉尼漫步者", "Western Sydney Wanderers"),
+        ("普雷斯顿", "Preston North End"),
+        ("Ein Frankfurt", "Eintracht Frankfurt"),
+        ("Man United", "Manchester United"),
+    ]:
+        assert _team_matches_any(cn_or_fd, remote_en) is True
+
 
 def test_streamlit_app_7_tabs_headless_smoke() -> None:
     """验证集成全部 4 项机构级升级与 7 大页签后的 app.py 无头渲染 0 异常。"""

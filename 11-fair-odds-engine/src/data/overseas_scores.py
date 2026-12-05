@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 import logging
 from typing import Any
@@ -22,6 +23,23 @@ from .sporttery_realtime import pool_for_competition
 from .understat_xg import SPORTTERY_CN_TO_FD_EN
 
 logger = logging.getLogger(__name__)
+
+_FD_EN_TO_CN_LOCAL: dict[str, str] = {en.lower(): cn for cn, en in reversed(list(SPORTTERY_CN_TO_FD_EN.items()))}
+_EN_ABBREV_SYNONYMS: dict[str, list[str]] = {
+    "man united": ["manchester united", "man utd"],
+    "man utd": ["manchester united"],
+    "man city": ["manchester city"],
+    "nott'm forest": ["nottingham forest"],
+    "wolves": ["wolverhampton wanderers", "wolverhampton"],
+    "spurs": ["tottenham hotspur", "tottenham"],
+    "sheffield utd": ["sheffield united"],
+    "ath madrid": ["atletico madrid"],
+    "ath bilbao": ["athletic club", "athletic bilbao"],
+    "ein frankfurt": ["eintracht frankfurt"],
+    "fc koln": ["koln", "cologne"],
+    "m'gladbach": ["borussia monchengladbach", "monchengladbach"],
+    "paris sg": ["paris saint germain", "psg"],
+}
 
 OPENLIGA_COMP_MAP: dict[str, list[str]] = {
     "德甲": ["bl1"],
@@ -48,11 +66,14 @@ ESPN_COMP_SLUG_MAP: dict[str, list[str]] = {
     "荷乙": ["ned.2"],
     "葡超": ["por.1"],
     "日职": ["jpn.1"],
+    "日乙": ["jpn.2"],
     "韩职": ["kor.1"],
     "澳超": ["aus.1"],
     "美职": ["usa.1"],
     "沙职": ["ksa.1"],
     "巴甲": ["bra.1"],
+    "巴乙": ["bra.2"],
+    "巴西杯": ["bra.copa_do_brasil"],
     "阿甲": ["arg.1"],
     "挪超": ["nor.1"],
     "瑞超": ["swe.1"],
@@ -87,11 +108,19 @@ ESPN_FALLBACK_SLUGS: list[str] = [
 
 
 def _team_matches_any(local_name: str, remote_name: str) -> bool:
-    if _team_matches_api_name(local_name, remote_name):
+    clean = local_name.strip()
+    if _team_matches_api_name(clean, remote_name):
         return True
-    fd_en = SPORTTERY_CN_TO_FD_EN.get(local_name.strip())
+    fd_en = SPORTTERY_CN_TO_FD_EN.get(clean)
     if fd_en and _team_matches_api_name(fd_en, remote_name):
         return True
+    # 若本地队名来自五大联赛英文缩写库（如 "Ein Frankfurt", "Man United", "Ath Madrid"）
+    mapped_cn = _FD_EN_TO_CN_LOCAL.get(clean.lower())
+    if mapped_cn and _team_matches_api_name(mapped_cn, remote_name):
+        return True
+    for syn in _EN_ABBREV_SYNONYMS.get(clean.lower(), []):
+        if _team_matches_api_name(syn, remote_name):
+            return True
     return False
 
 
@@ -205,30 +234,39 @@ def fetch_overseas_finished_scores_for_bets(
             if sl not in espn_slugs:
                 espn_slugs.append(sl)
     if not espn_slugs:
-        espn_slugs = list(ESPN_FALLBACK_SLUGS[:6])
+        espn_slugs = list(ESPN_FALLBACK_SLUGS)
 
     raw_pool: list[tuple[str, str, datetime, int, int, int | None, int | None, str, str]] = []
 
-    # 1. OpenLigaDB（德国各级联赛零 Key 全球可达）
-    for comp_lbl, sc in oldb_targets:
+    def _fetch_oldb(task: tuple[str, str]) -> list[tuple[str, str, datetime, int, int, int | None, int | None, str, str]]:
+        comp_lbl, sc = task
+        rows_out: list[tuple[str, str, datetime, int, int, int | None, int | None, str, str]] = []
         try:
             resp = requests.get(f"https://api.openligadb.de/getmatchdata/{sc}", timeout=timeout_sec)
             if resp.ok:
                 for row in parse_openligadb_matches(resp.json(), comp_lbl):
-                    raw_pool.append((*row, "openligadb"))
+                    rows_out.append((*row, "openligadb"))
         except Exception as exc:
             logger.debug("OpenLigaDB 拉取 %s 失败: %s", sc, exc)
+        return rows_out
 
-    # 2. ESPN Public Scoreboard（全球主流赛事零 Key 海外直连）
-    for sl in espn_slugs:
+    def _fetch_espn(sl: str) -> list[tuple[str, str, datetime, int, int, int | None, int | None, str, str]]:
+        rows_out: list[tuple[str, str, datetime, int, int, int | None, int | None, str, str]] = []
         try:
             url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{sl}/scoreboard?dates={date_range_str}"
             resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=timeout_sec)
             if resp.ok:
                 for row in parse_espn_scoreboard_events(resp.json(), sl):
-                    raw_pool.append((*row, "espn"))
+                    rows_out.append((*row, "espn"))
         except Exception as exc:
             logger.debug("ESPN Scoreboard 拉取 %s 失败: %s", sl, exc)
+        return rows_out
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for batch in pool.map(_fetch_oldb, oldb_targets):
+            raw_pool.extend(batch)
+        for batch in pool.map(_fetch_espn, espn_slugs):
+            raw_pool.extend(batch)
 
     matched_records: dict[str, MatchRecord] = {}
     matched_bet_ids: set[int] = set()
