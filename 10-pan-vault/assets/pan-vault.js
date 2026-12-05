@@ -1327,8 +1327,8 @@
 
   // ---------- Zero-Upload Local Companion File Viewer ----------
   function inferCompanionKindFromPath(filePath) {
-    const lower = String(filePath || '').toLowerCase();
-    if (/\.(pdf|docx|txt|md)$/.test(lower)) return 'pdf';
+    const lower = String(filePath || '').toLowerCase().split(/[?#]/)[0];
+    if (/\.(pdf|docx|html?|txt|md)$/.test(lower)) return 'pdf';
     if (/\.(mp4|mkv|webm|mov)$/.test(lower)) return 'video';
     if (/\.(mp3|m4a|wav|ogg|flac)$/.test(lower)) return 'audio';
     return 'image';
