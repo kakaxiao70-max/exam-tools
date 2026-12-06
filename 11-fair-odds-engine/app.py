@@ -67,6 +67,7 @@ _RELOAD_ORDER = (
     "src.backtest.cloud_sync",
     "src.backtest.bet_ledger",
     "src.pricing.htft",
+    "src.pricing.betfair_exchange",
     "src.pricing.inplay_scenario",
     "src.ui_cockpit",
     "src.engine_service",
@@ -125,6 +126,7 @@ with _IMPORT_LOCK:
         TeamLineupImpact,
         infer_lineup_from_intel_text,
     )
+    from src.pricing.betfair_exchange import parse_500_betfair_text  # noqa: E402
     from src.pricing.inplay_scenario import price_inplay_state, simulate_and_cluster_scripts  # noqa: E402
     from src.ui_cockpit import (  # noqa: E402
         render_leisu_broadcast_theater,
@@ -142,13 +144,13 @@ st.set_page_config(
 
 
 @st.cache_resource
-def get_pricing_service(_ver: int = 17) -> FairOddsPricingService:
+def get_pricing_service(_ver: int = 18) -> FairOddsPricingService:
     """初始化精算服务（版本键联动刷新，避免热重载后旧服务持有过期类引用）。"""
     return FairOddsPricingService(ENGINE_ROOT / "data")
 
 
 @st.cache_data(ttl=180)
-def _cached_today_upcoming_dicts(_ver: int = 17) -> list[dict]:
+def _cached_today_upcoming_dicts(_ver: int = 18) -> list[dict]:
     """以纯基础字典列表缓存今日全球实时待赛列表，彻底杜绝热重载后 dataclass Pickle 序列化报错。"""
     return [asdict(f) for f in get_pricing_service().fetch_today_upcoming(include_leisu=True)]
 
@@ -1140,6 +1142,24 @@ with tab_single:
                     f"主队让球应选负数盘口（如 **`-{abs(live_ah_ln):.2f}`**），请核对是否误选成了主受让正数！"
                 )
 
+    tab2_bf_snap = None
+    with st.expander("必发交易所量价防雷与聪明钱扫描（可选：在 500.com『投注分析』页按 Ctrl+A 全选复制粘贴，自动识别真抢筹与大热诱盘）", expanded=False):
+        st.caption(
+            "不懂必发也没关系：打开 `live.500.com` 对应比赛的 **『投注分析』** 页，`Ctrl+A` 全选复制粘贴到下方即可。"
+            "系统会自动过滤 <50万港币的小比赛噪音；对大比赛自动融合零水位真值，并在发现『散户大热但机构挂卖单派发』时自动踩刹车降仓！"
+        )
+        bf_paste_raw = st.text_area(
+            "粘贴 500.com 投注分析整页文本",
+            height=84,
+            key=f"bf_paste_{league_code}_{home_team}_{away_team}",
+            label_visibility="collapsed",
+            placeholder="在 500.com『投注分析』页面直接按 Ctrl+A、Ctrl+C，然后粘贴到这里（包含热度分析表、总交易额、必发大额交易明细均可自动识别）...",
+        )
+        if bf_paste_raw.strip():
+            tab2_bf_snap = parse_500_betfair_text(bf_paste_raw)
+            if tab2_bf_snap is None:
+                st.warning("未识别到完整的必发主/平/客三行成交数据，请确认在 500.com『投注分析』页复制了包含『热度分析』表格的内容。")
+
     # 自动同步今日实时大厅已抓取到的国内联赛排名标签（确保次级联赛杯赛球队在 Tab 2 与 Tab 1 定价完全一致）
     team_rank_lookup: dict[str, str] = {}
     for _fx in cached_today_upcoming():
@@ -1171,7 +1191,25 @@ with tab_single:
         kelly_fraction=kelly_frac,
         bankroll=bankroll,
         lineup_impact=tab2_lineup_inp,
+        betfair_snapshot=tab2_bf_snap,
     )
+
+    if res.betfair_report and res.betfair_report.is_active:
+        bfr = res.betfair_report
+        with st.container(border=True):
+            if "PUBLIC_TRAP" in bfr.side_signals.values():
+                st.warning(bfr.headline_verdict)
+            elif "SMART_ACCUMULATION" in bfr.side_signals.values():
+                st.success(bfr.headline_verdict)
+            else:
+                st.info(bfr.headline_verdict)
+            if bfr.summary_rows:
+                bm1, bm2, bm3 = st.columns(3)
+                bm1.metric("必发总成交额 (港币)", f"HK$ {bfr.total_volume_hkd:,.0f}", f"资金池评级: {bfr.liquidity_tier}")
+                ov_pct = f"{bfr.exchange_overround*100:.2f}%" if bfr.exchange_overround is not None else "-"
+                bm2.metric("必发撮合水位 (越近0%越纯)", ov_pct, f"零水锚融合权重: {bfr.blend_weight*100:.0f}%")
+                bm3.metric("大额异动笔数", f"{len(tab2_bf_snap.big_trades) if tab2_bf_snap else 0} 笔", f"大额总额 HK$ {(tab2_bf_snap.big_volume_hkd if tab2_bf_snap else 0):,.0f}")
+                st.dataframe(pd.DataFrame(bfr.summary_rows), width="stretch", hide_index=True, key="tab2_bf_diag_df")
 
     k1, k2, k3, k4 = st.columns(4)
     k1.metric("校准期望进球 (λ_主 : λ_客)", f"{res.lambda_home:.2f} : {res.lambda_away:.2f}", f"总期望 {res.lambda_home + res.lambda_away:.2f} 球", border=True)

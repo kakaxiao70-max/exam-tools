@@ -63,6 +63,11 @@ from .pricing.asian_handicap import (
     price_asian_handicap,
     price_totals,
 )
+from .pricing.betfair_exchange import (
+    BetfairMicrostructureReport,
+    BetfairSnapshot,
+    analyze_betfair_microstructure,
+)
 from .pricing.devig import devig_1x2, devig_power, devig_shin
 from .pricing.htft import HTFTAnalysis, build_league_ht_profiles, price_half_full_time
 from .pricing.kelly import (
@@ -147,6 +152,7 @@ class MatchPricingOutput:
     home_luck_15: float = 0.0
     away_luck_15: float = 0.0
     lineup_report: LineupAdjustmentReport | None = None
+    betfair_report: BetfairMicrostructureReport | None = None
 
 
 class FairOddsPricingService:
@@ -814,6 +820,7 @@ class FairOddsPricingService:
         kelly_fraction: float = 0.25,
         bankroll: float = 10000.0,
         lineup_impact: MatchLineupAdjustmentInput | None = None,
+        betfair_snapshot: BetfairSnapshot | None = None,
     ) -> MatchPricingOutput:
         """执行完整精算定价（含场地东道主三态、淘汰赛保守修正、雷速排名跨联赛先验、竞彩让球盘与小样本防虚高保护）。"""
         k_time = kickoff_time or (bjt_now_naive() + timedelta(hours=3))
@@ -951,6 +958,18 @@ class FairOddsPricingService:
             final_1x2 = dc_1x2
             cal_sm = base_sm
 
+        # 5. 必发交易所（Betfair Exchange）量价微观结构融合与防雷诊断（低于 50 万港币自动恒等屏蔽）
+        bf_rep = analyze_betfair_microstructure(betfair_snapshot, final_1x2)
+        if bf_rep.is_active and bf_rep.blend_weight > 0.0 and bf_rep.exchange_fair_probs_1x2 is not None and not low_sample:
+            w_bf = bf_rep.blend_weight
+            ex_p = bf_rep.exchange_fair_probs_1x2
+            mh_b = (1.0 - w_bf) * final_1x2[0] + w_bf * ex_p[0]
+            md_b = (1.0 - w_bf) * final_1x2[1] + w_bf * ex_p[1]
+            ma_b = (1.0 - w_bf) * final_1x2[2] + w_bf * ex_p[2]
+            s_b = mh_b + md_b + ma_b
+            final_1x2 = (mh_b / s_b, md_b / s_b, ma_b / s_b)
+            cal_sm = calibrate_score_matrix(base_sm, final_1x2)
+
         fair_1x2 = cal_sm.fair_odds_1x2()
         top5 = cal_sm.top_correct_scores(top_k=5)
         ah_lad = generate_ah_ladder(cal_sm)
@@ -1082,6 +1101,13 @@ class FairOddsPricingService:
                     }
                 )
 
+        if bf_rep.is_active:
+            for opp in opportunities:
+                bf_m = float(bf_rep.kelly_multipliers.get(str(opp["选项代码"]), 1.0))
+                if bf_m < 1.0:
+                    opp["0.25x凯利比例"] = round(opp["0.25x凯利比例"] * bf_m, 4)
+                    opp["建议注额"] = round(bankroll * opp["0.25x凯利比例"], 1)
+
         # 按凯利对数效用仓位优先排序（让涵盖赢+平的高胜率受让亚盘优先于低命中率裸搏平局成为头号主推！）
         opportunities.sort(key=lambda x: (x["0.25x凯利比例"], x["预期收益率 EV"]), reverse=True)
         pos_opps = [o for o in opportunities if o["预期收益率 EV"] > 0]
@@ -1106,6 +1132,11 @@ class FairOddsPricingService:
         if lineup_rep.is_applied:
             for note in lineup_rep.summary_notes:
                 anomaly.warnings.append(f"阵容定量修正已生效：{note}")
+
+        if bf_rep.is_active and bf_rep.warnings:
+            anomaly.warnings.extend(bf_rep.warnings)
+            if best_opp and bf_rep.kelly_multipliers.get(str(best_opp["选项代码"]), 1.0) < 1.0:
+                anomaly.rating = "必发大热防雷 (降仓)"
 
         if dual_hot_finishing:
             anomaly.warnings.append(
@@ -1196,4 +1227,5 @@ class FairOddsPricingService:
             home_luck_15=h_luck,
             away_luck_15=a_luck,
             lineup_report=lineup_rep,
+            betfair_report=bf_rep,
         )
