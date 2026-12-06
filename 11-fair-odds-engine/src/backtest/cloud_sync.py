@@ -13,7 +13,6 @@ Gist ID（可选）：
 - 若未指定，将自动查找或创建一个名为 `fair-odds-engine-cloud-sync` 的私有（Secret）Gist 并缓存其 ID。
 """
 
-from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime

@@ -6,7 +6,6 @@
 - 四分之一拆单盘（如 -0.25, -0.75, -1.25, +0.25, 2.25, 2.75 —— 自动按 50% 拆分为相邻两个半档盘口，精确计算赢半 / 输半概率与无水公平赔率）
 """
 
-from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Literal

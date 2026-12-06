@@ -1,6 +1,5 @@
 """标准化赛事与盘口数据结构（严格区分赛前赔率与赛后统计，防止未来函数）。"""
 
-from __future__ import annotations
 
 from dataclasses import dataclass, field, asdict
 from datetime import date, datetime, timedelta, timezone

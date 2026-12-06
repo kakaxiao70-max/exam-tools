@@ -10,7 +10,6 @@
    当所选主客队命中今日体彩待赛列表时，自动预填实时欧赔。
 """
 
-from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime

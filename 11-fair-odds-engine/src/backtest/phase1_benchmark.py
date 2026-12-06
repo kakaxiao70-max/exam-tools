@@ -6,7 +6,6 @@
 3. 支持在前期历史窗口上通过时间序列交叉验证自动寻优衰减率 `xi`。
 """
 
-from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta

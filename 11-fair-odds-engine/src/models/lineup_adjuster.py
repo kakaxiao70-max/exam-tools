@@ -10,7 +10,6 @@ r"""首发阵容 / 核心球员缺阵与杯赛轮换定量 λ 折算引擎（机
 3. **双通道输入**：既支持看盘工作台交互式勾选/滑块微调，也支持从雷速赛前情报或粘贴的伤停简报中自动提取建议值。
 """
 
-from __future__ import annotations
 
 from dataclasses import dataclass, field
 import re

@@ -7,7 +7,6 @@
 4. 跨联赛实力层级先验（`LEAGUE_STRENGTH_PRIOR`）：为跨国杯赛（如欧冠、亚冠）中的不同联赛球队提供科学的基准攻防先验锚定。
 """
 
-from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta

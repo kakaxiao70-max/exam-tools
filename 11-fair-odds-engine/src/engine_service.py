@@ -10,7 +10,6 @@ r"""纯本地生产级公平赔率精算推理服务（对标职业机构双窗�
    - 赛制宏观规律层：支持 **全场中立（$\gamma=1.0$）/ 东道主专属主场加权（$\gamma=1.24$）** 以及 **淘汰赛 90 分钟保守修正（进球预期 `-11%`，低比分平局相关 $\rho \to -0.17$）**。
 """
 
-from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass

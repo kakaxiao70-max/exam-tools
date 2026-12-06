@@ -46,9 +46,18 @@ def _pick_preferred_fixture(fixtures: list, home_team: str, away_team: str):
     return max(cands, key=lambda f: to_bjt_aware(f.kickoff_time))
 
 
-# 若 Streamlit Cloud 热重载复用旧进程，先按依赖顺序刷新已加载的底层模块，避免旧缓存引发 ImportError 或类对象不一致
-for _stale_mod in (
+import threading
+
+# 进程级全局导入锁 + 代码指纹检查：
+# 仅当磁盘源码在 git pull 热更新后真正发生变化时才串行刷新模块，
+# 彻底杜绝每次页面交互重跑都触发多线程并发 reload 导致 Python 3.14 dataclasses 报 NoneType.__dict__
+_IMPORT_LOCK: threading.Lock = getattr(sys, "_fair_odds_import_lock", None) or threading.Lock()
+setattr(sys, "_fair_odds_import_lock", _IMPORT_LOCK)
+
+_RELOAD_ORDER = (
     "src.data.schema",
+    "src.pricing.score_matrix",
+    "src.models.dixon_coles",
     "src.data.sporttery_realtime",
     "src.data.leisu_guide",
     "src.data.odds_autofill",
@@ -59,55 +68,70 @@ for _stale_mod in (
     "src.backtest.bet_ledger",
     "src.pricing.htft",
     "src.pricing.inplay_scenario",
+    "src.ui_cockpit",
     "src.engine_service",
-):
-    if _stale_mod in sys.modules:
+)
+
+
+def _compute_src_signature() -> tuple[tuple[str, int], ...]:
+    src_dir = ENGINE_ROOT / "src"
+    items: list[tuple[str, int]] = []
+    for p in sorted(src_dir.rglob("*.py")):
         try:
-            importlib.reload(sys.modules[_stale_mod])
-        except Exception:
+            items.append((str(p.relative_to(ENGINE_ROOT)), p.stat().st_mtime_ns))
+        except OSError:
             pass
+    return tuple(items)
 
-from src.backtest.bet_ledger import BetLedgerStore  # noqa: E402
-from src.backtest.cloud_sync import (  # noqa: E402
-    format_github_sync_error,
-    get_last_sync_error,
-    pull_and_merge_from_cloud,
-    push_api_key_to_cloud,
-    resolve_cloud_sync_config,
-    save_cloud_sync_credentials,
-)
-from src.data.odds_autofill import (  # noqa: E402
-    ParsedOddsBundle,
-    TheOddsAPIClient,
-    autofill_from_upcoming_fixture,
-    load_saved_odds_api_key,
-    parse_pasted_odds_text,
-    save_odds_api_key,
-)
-from src.data.sporttery_realtime import MAINSTREAM_TOURNAMENT_CATEGORIES, UpcomingFixture  # noqa: E402
-from src.data.squad_valuation import get_national_squad_value_meur  # noqa: E402
-from src.data.understat_xg import UnderstatXGClient  # noqa: E402
-from src.engine_service import FairOddsPricingService, SUPPORTED_LEAGUES  # noqa: E402
-from src.intel.llm_parser import ExternalIntelParser  # noqa: E402
-from src.models.lineup_adjuster import (  # noqa: E402
-    MatchLineupAdjustmentInput,
-    ROTATION_LABELS,
-    TeamLineupImpact,
-    infer_lineup_from_intel_text,
-)
-import src.pricing.inplay_scenario as _inplay_mod  # noqa: E402
-import src.ui_cockpit as _ui_cockpit_mod  # noqa: E402
 
-if not hasattr(_ui_cockpit_mod, "render_leisu_broadcast_theater"):
-    importlib.reload(_ui_cockpit_mod)
+with _IMPORT_LOCK:
+    _cur_sig = _compute_src_signature()
+    _prev_sig = getattr(sys, "_fair_odds_src_sig", None)
+    if _prev_sig is not None and _prev_sig != _cur_sig:
+        for _stale_mod in _RELOAD_ORDER:
+            _mod_obj = sys.modules.get(_stale_mod)
+            if _mod_obj is not None:
+                try:
+                    importlib.reload(_mod_obj)
+                except Exception:
+                    pass
+    setattr(sys, "_fair_odds_src_sig", _cur_sig)
 
-from src.pricing.inplay_scenario import price_inplay_state, simulate_and_cluster_scripts  # noqa: E402
-from src.ui_cockpit import (  # noqa: E402
-    render_leisu_broadcast_theater,
-    render_live_tactical_cockpit,
-    render_lobby_pulse_header,
-    render_team_radar_chart,
-)
+    from src.backtest.bet_ledger import BetLedgerStore  # noqa: E402
+    from src.backtest.cloud_sync import (  # noqa: E402
+        format_github_sync_error,
+        get_last_sync_error,
+        pull_and_merge_from_cloud,
+        push_api_key_to_cloud,
+        resolve_cloud_sync_config,
+        save_cloud_sync_credentials,
+    )
+    from src.data.odds_autofill import (  # noqa: E402
+        ParsedOddsBundle,
+        TheOddsAPIClient,
+        autofill_from_upcoming_fixture,
+        load_saved_odds_api_key,
+        parse_pasted_odds_text,
+        save_odds_api_key,
+    )
+    from src.data.sporttery_realtime import MAINSTREAM_TOURNAMENT_CATEGORIES, UpcomingFixture  # noqa: E402
+    from src.data.squad_valuation import get_national_squad_value_meur  # noqa: E402
+    from src.data.understat_xg import UnderstatXGClient  # noqa: E402
+    from src.engine_service import FairOddsPricingService, SUPPORTED_LEAGUES  # noqa: E402
+    from src.intel.llm_parser import ExternalIntelParser  # noqa: E402
+    from src.models.lineup_adjuster import (  # noqa: E402
+        MatchLineupAdjustmentInput,
+        ROTATION_LABELS,
+        TeamLineupImpact,
+        infer_lineup_from_intel_text,
+    )
+    from src.pricing.inplay_scenario import price_inplay_state, simulate_and_cluster_scripts  # noqa: E402
+    from src.ui_cockpit import (  # noqa: E402
+        render_leisu_broadcast_theater,
+        render_live_tactical_cockpit,
+        render_lobby_pulse_header,
+        render_team_radar_chart,
+    )
 
 st.set_page_config(
     page_title="全球足球公平赔率精算定价系统",
@@ -118,13 +142,13 @@ st.set_page_config(
 
 
 @st.cache_resource
-def get_pricing_service(_ver: int = 16) -> FairOddsPricingService:
+def get_pricing_service(_ver: int = 17) -> FairOddsPricingService:
     """初始化精算服务（版本键联动刷新，避免热重载后旧服务持有过期类引用）。"""
     return FairOddsPricingService(ENGINE_ROOT / "data")
 
 
 @st.cache_data(ttl=180)
-def _cached_today_upcoming_dicts(_ver: int = 16) -> list[dict]:
+def _cached_today_upcoming_dicts(_ver: int = 17) -> list[dict]:
     """以纯基础字典列表缓存今日全球实时待赛列表，彻底杜绝热重载后 dataclass Pickle 序列化报错。"""
     return [asdict(f) for f in get_pricing_service().fetch_today_upcoming(include_leisu=True)]
 

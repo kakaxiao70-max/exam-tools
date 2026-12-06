@@ -1,6 +1,5 @@
 """10x10 精确比分概率矩阵（0--9 球）及基础公平赔率推导。"""
 
-from __future__ import annotations
 
 from dataclasses import dataclass
 import numpy as np

@@ -1,6 +1,5 @@
 """分数凯利仓位（Fractional Kelly）与市场初终盘异动监控风控模块（Market Anomaly Monitor）。"""
 
-from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any

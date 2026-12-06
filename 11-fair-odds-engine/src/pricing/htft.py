@@ -14,7 +14,6 @@
 4. 支持直连中国体彩实时 `hafu`（半全场池 `hh..aa`）做 Power 去水与正 EV 价值扫描。
 """
 
-from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any

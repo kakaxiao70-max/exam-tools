@@ -8,7 +8,6 @@
   以及衡量长期真实定价能力的黄金指标 **CLV（Closing Line Value，相对 Pinnacle 终盘价值与击败终盘率）**。
 """
 
-from __future__ import annotations
 
 import csv
 import json

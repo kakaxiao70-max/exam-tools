@@ -8,7 +8,6 @@
    **时序交叉验证 Isotonic Calibration（保序回归）**，并可将校准后的 1X2 概率精确映射回 10x10 比分矩阵。
 """
 
-from __future__ import annotations
 
 import inspect
 from dataclasses import dataclass

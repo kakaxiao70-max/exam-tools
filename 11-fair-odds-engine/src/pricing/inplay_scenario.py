@@ -13,7 +13,6 @@
    - 滚球大小球梯队（含当前已进球的全场总进球线）及实时滚球 `+EV` 凯利注额。
 """
 
-from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any, Literal

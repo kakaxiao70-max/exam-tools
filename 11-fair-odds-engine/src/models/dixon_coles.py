@@ -13,7 +13,6 @@
     - 轻度先验正则化（L2 Shrinkage）：防止升班马赛季初极少样本时攻防参数发散。
 """
 
-from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime

@@ -5,7 +5,6 @@
 - 禁止使用任何全数据集标准化（Global Scaler），所有差值与比率特征均具备天然平稳量纲。
 """
 
-from __future__ import annotations
 
 from collections import defaultdict, deque
 from dataclasses import dataclass

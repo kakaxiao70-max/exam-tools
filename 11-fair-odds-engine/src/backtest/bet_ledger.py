@@ -11,7 +11,6 @@
    累计净盈亏曲线、ROI 收益率及分赛事/分玩法归因报表。
 """
 
-from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime

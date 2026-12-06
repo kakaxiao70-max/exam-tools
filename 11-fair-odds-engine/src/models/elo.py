@@ -7,7 +7,6 @@
 4. 严格防穿越（Anti-Leakage）：仅对开球时间早于 `current_kickoff - 2.2h` 的已完场比赛出队结算更新。
 """
 
-from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass

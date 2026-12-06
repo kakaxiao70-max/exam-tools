@@ -7,7 +7,6 @@
    结构化风险标签与风控刹车建议（仅在重大伤停/轮换风险时下调凯利敞口系数 `1.0 / 0.5 / 0.0`）。
 """
 
-from __future__ import annotations
 
 from dataclasses import dataclass, field
 import json
