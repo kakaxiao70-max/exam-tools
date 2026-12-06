@@ -15,7 +15,7 @@ Gist ID（可选）：
 
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import os
 from pathlib import Path
@@ -30,6 +30,7 @@ GIST_API_BASE = "https://api.github.com/gists"
 GIST_DESCRIPTION = "fair-odds-engine-cloud-sync"
 LEDGER_FILENAME = "fair_odds_bet_ledger.json"
 CONFIG_FILENAME = "fair_odds_config.json"
+FIXTURES_FILENAME = "fair_odds_live_fixtures.json"
 
 
 @dataclass(frozen=True)
@@ -257,7 +258,9 @@ def _ensure_gist_id(cfg: CloudSyncConfig, data_dir: str | Path) -> str:
     return gid
 
 
-def _fetch_remote_gist_payload(cfg: CloudSyncConfig, data_dir: str | Path) -> tuple[str, dict[str, Any], dict[str, Any]]:
+def _fetch_remote_gist_payload(
+    cfg: CloudSyncConfig, data_dir: str | Path
+) -> tuple[str, dict[str, Any], dict[str, Any], list[dict[str, Any]]]:
     gid = _ensure_gist_id(cfg, data_dir)
     resp = requests.get(f"{GIST_API_BASE}/{gid}", headers=_gist_headers(cfg.token), timeout=10)
     if resp.status_code == 404 and not cfg.gist_id:
@@ -288,7 +291,64 @@ def _fetch_remote_gist_payload(cfg: CloudSyncConfig, data_dir: str | Path) -> tu
         except Exception:
             pass
 
-    return gid, ledger_obj, cfg_obj
+    fixtures_list: list[dict[str, Any]] = []
+    if FIXTURES_FILENAME in files:
+        fx_entry = files[FIXTURES_FILENAME] or {}
+        fx_raw = fx_entry.get("content") or ""
+        if fx_entry.get("truncated") and fx_entry.get("raw_url"):
+            try:
+                fx_raw = requests.get(str(fx_entry["raw_url"]), headers=_gist_headers(cfg.token), timeout=10).text
+            except Exception:
+                pass
+        if fx_raw:
+            try:
+                parsed_fx = json.loads(fx_raw)
+                if isinstance(parsed_fx, list):
+                    fixtures_list = [x for x in parsed_fx if isinstance(x, dict)]
+                elif isinstance(parsed_fx, dict) and isinstance(parsed_fx.get("fixtures"), list):
+                    fixtures_list = [x for x in parsed_fx["fixtures"] if isinstance(x, dict)]
+            except Exception:
+                pass
+
+    return gid, ledger_obj, cfg_obj, fixtures_list
+
+
+def _merge_fixture_dicts(
+    local_fxs: list[dict[str, Any]],
+    remote_fxs: list[dict[str, Any]],
+    retention_hours: float = 48.0,
+) -> list[dict[str, Any]]:
+    """无损合并本机与云端 Gist 的国内体彩+雷速待赛盘口快照（自动剔除超过 48h 的过期场次）。"""
+    cutoff_iso = (bjt_now_naive() - timedelta(hours=retention_hours)).strftime("%Y-%m-%dT%H:%M:%S")
+    merged_by_key: dict[str, dict[str, Any]] = {}
+
+    # 云端先进，本机在后；非空赔率与雷速情报字段双向互补
+    for item in list(remote_fxs) + list(local_fxs):
+        if not isinstance(item, dict):
+            continue
+        ko = str(item.get("kickoff_time") or "").strip()
+        if not ko or ko < cutoff_iso:
+            continue
+        h = str(item.get("home_team") or "").strip()
+        a = str(item.get("away_team") or "").strip()
+        if not h or not a:
+            continue
+        k = f"{ko[:16]}|{h}|{a}"
+        if k not in merged_by_key:
+            merged_by_key[k] = dict(item)
+        else:
+            cur = merged_by_key[k]
+            for fld in ("had_odds", "hhad_line", "hhad_odds", "ou25_implied_odds", "hafu_odds", "leisu_intel", "home_rank", "away_rank"):
+                val = item.get(fld)
+                if val not in (None, "", [], {}):
+                    cur[fld] = val
+            if str(item.get("match_id", "")).startswith("JC_"):
+                cur["match_id"] = item["match_id"]
+                cur["match_num_str"] = item.get("match_num_str") or cur.get("match_num_str", "")
+            if "体彩" in str(cur.get("source_tag", "")) and ("雷速" in str(item.get("source_tag", "")) or cur.get("leisu_intel")):
+                cur["source_tag"] = "体彩+雷速"
+
+    return sorted(merged_by_key.values(), key=lambda x: (str(x.get("kickoff_time", "")), str(x.get("match_id", ""))))
 
 
 def _read_all_local_bets(db_path: str | Path) -> list[dict[str, Any]]:
@@ -351,7 +411,7 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
     from .bet_ledger import LEDGER_SCHEMA_SQL
 
     try:
-        gid, remote_ledger, remote_cfg = _fetch_remote_gist_payload(cfg, data_dir)
+        gid, remote_ledger, remote_cfg, remote_fixtures = _fetch_remote_gist_payload(cfg, data_dir)
     except Exception as exc:
         _record_sync_outcome(data_dir, format_github_sync_error(exc))
         raise
@@ -500,6 +560,29 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
     st_obj["last_sync_at"] = bjt_now_naive().strftime("%Y-%m-%dT%H:%M:%S")
     _write_local_sync_state(data_dir, st_obj)
 
+    # 3. 双向无损合并国内体彩 + 雷速实时待赛盘口快照（解决海外云容器无法直连体彩/雷速问题）
+    archive_path = Path(data_dir) / "raw_live" / "rolling_fixtures_archive.json"
+    local_fixtures: list[dict[str, Any]] = []
+    if archive_path.exists():
+        try:
+            parsed_loc = json.loads(archive_path.read_text(encoding="utf-8"))
+            if isinstance(parsed_loc, list):
+                local_fixtures = [x for x in parsed_loc if isinstance(x, dict)]
+        except Exception:
+            local_fixtures = []
+
+    merged_fixtures = _merge_fixture_dicts(local_fixtures, remote_fixtures)
+    fixtures_updated_local = False
+    need_push_fixtures = False
+    if merged_fixtures and merged_fixtures != local_fixtures:
+        archive_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_fx = archive_path.with_suffix(".tmp")
+        tmp_fx.write_text(json.dumps(merged_fixtures, ensure_ascii=False), encoding="utf-8")
+        tmp_fx.replace(archive_path)
+        fixtures_updated_local = True
+    if merged_fixtures and merged_fixtures != _merge_fixture_dicts([], remote_fixtures):
+        need_push_fixtures = True
+
     # 若合并后的本地状态比云端多或有更新，回写到云端 Gist
     final_local_bets = _read_all_local_bets(db_path)
     need_push_ledger = (
@@ -508,7 +591,7 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
     )
 
     pushed = False
-    if need_push_ledger or need_push_cfg:
+    if need_push_ledger or need_push_cfg or need_push_fixtures:
         files_payload: dict[str, dict[str, str]] = {}
         if need_push_ledger:
             files_payload[LEDGER_FILENAME] = {
@@ -527,6 +610,16 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
             files_payload[CONFIG_FILENAME] = {
                 "content": json.dumps({"the_odds_api_key": effective_local_key}, ensure_ascii=False, indent=2)
             }
+        if need_push_fixtures:
+            files_payload[FIXTURES_FILENAME] = {
+                "content": json.dumps(
+                    {
+                        "updated_at": bjt_now_naive().strftime("%Y-%m-%dT%H:%M:%S"),
+                        "fixtures": merged_fixtures,
+                    },
+                    ensure_ascii=False,
+                )
+            }
         _patch_gist(cfg, gid, files_payload)
         pushed = True
 
@@ -539,6 +632,8 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
         "updated_from_cloud": updated_local,
         "deleted_from_cloud": deleted_local,
         "api_key_restored": api_key_restored,
+        "fixtures_synced": len(merged_fixtures),
+        "fixtures_updated_local": fixtures_updated_local,
         "pushed_to_cloud": pushed,
         "total_bets": len(final_local_bets),
     }
@@ -589,6 +684,41 @@ def push_api_key_to_cloud(data_dir: str | Path, api_key: str) -> bool:
         payload = {
             CONFIG_FILENAME: {
                 "content": json.dumps({"the_odds_api_key": (api_key or "").strip()}, ensure_ascii=False, indent=2)
+            }
+        }
+        _patch_gist(cfg, gid, payload)
+        _record_sync_outcome(data_dir, "")
+        return True
+    except Exception as exc:
+        _record_sync_outcome(data_dir, format_github_sync_error(exc))
+        return False
+
+
+def push_live_fixtures_to_cloud(data_dir: str | Path) -> bool:
+    """将本机拉取到的最新体彩+雷速滚动待赛池推送到云端私有 Gist，供海外云容器免 git push 实时读取。"""
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
+    cfg = resolve_cloud_sync_config(data_dir)
+    if not cfg.is_enabled:
+        return False
+    archive_path = Path(data_dir) / "raw_live" / "rolling_fixtures_archive.json"
+    if not archive_path.exists():
+        return False
+    try:
+        raw_list = json.loads(archive_path.read_text(encoding="utf-8"))
+        if not isinstance(raw_list, list) or not raw_list:
+            return False
+        cleaned = _merge_fixture_dicts(raw_list, [])
+        gid = _ensure_gist_id(cfg, data_dir)
+        payload = {
+            FIXTURES_FILENAME: {
+                "content": json.dumps(
+                    {
+                        "updated_at": bjt_now_naive().strftime("%Y-%m-%dT%H:%M:%S"),
+                        "fixtures": cleaned,
+                    },
+                    ensure_ascii=False,
+                )
             }
         }
         _patch_gist(cfg, gid, payload)

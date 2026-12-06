@@ -221,3 +221,52 @@ def test_placeholder_rejection_and_local_override(monkeypatch, tmp_path: Path) -
     cfg_override = cloud_sync.resolve_cloud_sync_config(data_dir)
     assert cfg_override.token == "ghp_fresh_valid_token"
     assert cfg_override.source == "local_override"
+
+
+def test_live_fixtures_bidirectional_gist_sync(monkeypatch, tmp_path: Path) -> None:
+    """国内本机待赛盘口写入私有 Gist 后，海外新容器启动拉取自动还原到 rolling_fixtures_archive.json。"""
+    from src.data.schema import bjt_now_naive
+
+    server = _FakeGistServer()
+    server.install(monkeypatch)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_test_token_123")
+    monkeypatch.delenv("GITHUB_GIST_ID", raising=False)
+
+    ko_iso = (bjt_now_naive()).strftime("%Y-%m-%dT22:00:00")
+    pc_data = tmp_path / "pc" / "data"
+    pc_db = pc_data / "fair_odds.db"
+    arch = pc_data / "raw_live" / "rolling_fixtures_archive.json"
+    arch.parent.mkdir(parents=True, exist_ok=True)
+    arch.write_text(
+        json.dumps(
+            [
+                {
+                    "match_id": "JC_999001",
+                    "match_num_str": "周日001",
+                    "competition": "英超",
+                    "pool_code": "GLOBAL_CLUB",
+                    "kickoff_time": ko_iso,
+                    "home_team": "阿森纳",
+                    "away_team": "切尔西",
+                    "had_odds": [1.75, 3.50, 4.20],
+                    "source_tag": "体彩+雷速",
+                    "leisu_intel": "主队伤员复出",
+                }
+            ],
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    res_pc = cloud_sync.pull_and_merge_from_cloud(pc_db, pc_data)
+    assert res_pc["fixtures_synced"] == 1
+
+    cloud_data = tmp_path / "cloud" / "data"
+    cloud_db = cloud_data / "fair_odds.db"
+    res_cloud = cloud_sync.pull_and_merge_from_cloud(cloud_db, cloud_data)
+    assert res_cloud["fixtures_synced"] == 1
+    assert res_cloud["fixtures_updated_local"] is True
+    cloud_arch = json.loads((cloud_data / "raw_live" / "rolling_fixtures_archive.json").read_text(encoding="utf-8"))
+    assert len(cloud_arch) == 1
+    assert cloud_arch[0]["home_team"] == "阿森纳"
+    assert cloud_arch[0]["leisu_intel"] == "主队伤员复出"

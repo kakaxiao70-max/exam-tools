@@ -201,6 +201,8 @@ if not st.session_state.get("_cloud_sync_bootstrapped"):
     try:
         _cs_res = pull_and_merge_from_cloud(service.db_path, service.data_dir)
         st.session_state["_cloud_sync_status"] = _cs_res
+        if _cs_res.get("fixtures_updated_local"):
+            cached_today_upcoming.clear()
     except Exception as _cs_exc:
         st.session_state["_cloud_sync_status"] = {
             "ok": False,
@@ -346,9 +348,11 @@ with st.sidebar:
                 try:
                     _cs_now = pull_and_merge_from_cloud(service.db_path, service.data_dir)
                     st.session_state["_cloud_sync_status"] = _cs_now
+                    if _cs_now.get("fixtures_updated_local"):
+                        cached_today_upcoming.clear()
                     st.success(
                         f"云端同步完成！当前账本共 {_cs_now.get('total_bets', 0)} 单"
-                        f"（云端拉取 +{_cs_now.get('inserted_from_cloud', 0)} 单）"
+                        f"（云端拉取 +{_cs_now.get('inserted_from_cloud', 0)} 单 ｜ 待赛盘口 {_cs_now.get('fixtures_synced', 0)} 场）"
                     )
                     st.rerun()
                 except Exception as _exc:

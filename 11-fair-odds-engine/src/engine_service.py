@@ -157,7 +157,12 @@ class FairOddsPricingService:
         self.db_path = self.data_dir / "fair_odds.db"
         self.raw_csv_dir = self.data_dir / "raw_csv"
         self.raw_xg_dir = self.data_dir / "raw_xg"
-        self.legacy_db_path = self.data_dir.parent.parent / "data" / "football.db"
+        _cand_legacy = self.data_dir.parent.parent / "data" / "football.db"
+        if not _cand_legacy.exists():
+            _alt_legacy = self.data_dir.parent.parent.parent / "football" / "data" / "football.db"
+            if _alt_legacy.exists():
+                _cand_legacy = _alt_legacy
+        self.legacy_db_path = _cand_legacy
 
         self._fitted_leagues: dict[str, dict[str, Any]] = {}
         self._asof_replay_cache: dict[str, dict[str, Any]] = {}
@@ -421,6 +426,13 @@ class FairOddsPricingService:
             merged = merge_sporttery_and_leisu(st_list, ls_list, known_db_teams=known_teams)
 
         merged = self._merge_with_rolling_archive(merged, retention_hours=36.0)
+        if not use_cache_first and merged:
+            try:
+                from .backtest.cloud_sync import push_live_fixtures_to_cloud
+
+                push_live_fixtures_to_cloud(self.data_dir)
+            except Exception:
+                pass
 
         if hide_finished:
             now_bjt_naive = bjt_now_naive()
