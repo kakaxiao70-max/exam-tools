@@ -122,3 +122,79 @@ def test_build_match_confident_picks_generates_multiple_categories() -> None:
     assert len(picks) >= 2
     markets = {p["market"] for p in picks}
     assert len(markets) >= 2
+
+
+def test_sync_fixtures_targeted_saves_quota_and_merges_cache(monkeypatch, tmp_path: Path) -> None:
+    """仅刷新勾选的今晚意甲 2 场时：带紧缩 UTC 时间窗、不抹掉旧缓存、不碰次日其它联赛、不污染次日未勾选场次。"""
+    from dataclasses import dataclass
+    from src.data.odds_autofill import TheOddsAPIClient
+
+    @dataclass
+    class _StubFx:
+        competition: str
+        home_team: str
+        away_team: str
+        kickoff_time: datetime
+
+    called_urls: list[tuple[str, dict]] = []
+
+    class _MockResp:
+        status_code = 200
+        headers = {"x-requests-remaining": "488"}
+
+        def raise_for_status(self) -> None:
+            pass
+
+        def json(self):
+            return [
+                {
+                    "id": "ev_juve",
+                    "home_team": "Juventus",
+                    "away_team": "Udinese",
+                    "commence_time": "2026-12-06T17:00:00Z",
+                    "bookmakers": [
+                        {
+                            "key": "pinnacle",
+                            "markets": [
+                                {
+                                    "key": "h2h",
+                                    "outcomes": [
+                                        {"name": "Juventus", "price": 1.50},
+                                        {"name": "Draw", "price": 4.20},
+                                        {"name": "Udinese", "price": 7.20},
+                                    ],
+                                }
+                            ],
+                        }
+                    ],
+                },
+                {
+                    "id": "ev_venezia_tomorrow",
+                    "home_team": "Venezia",
+                    "away_team": "Sassuolo",
+                    "commence_time": "2026-12-07T17:30:00Z",
+                    "bookmakers": [],
+                },
+            ]
+
+    def fake_get(url: str, params=None, timeout=12):
+        called_urls.append((url, dict(params or {})))
+        return _MockResp()
+
+    monkeypatch.setattr("src.data.odds_autofill.requests.get", fake_get)
+
+    client = TheOddsAPIClient(tmp_path, api_key="test_key_123")
+    # 仅勾选今晚的『尤文图斯 vs 乌迪内斯』，不勾明晚『威尼斯 vs 萨索洛』或『法乙』
+    sel = [_StubFx("意甲", "尤文图斯", "乌迪内斯", datetime(2026, 12, 7, 1, 0))]
+    res = client.sync_fixtures_targeted(sel, force_refresh=True)
+
+    assert len(called_urls) == 1
+    assert "soccer_italy_serie_a" in called_urls[0][0]
+    assert "commenceTimeFrom" in called_urls[0][1]
+    assert "commenceTimeTo" in called_urls[0][1]
+    assert res["matched_fixtures"] == 1
+    assert res["remaining"] == "488"
+
+    # 验证只缓存了勾选的尤文图斯，未混入未勾选的明晚威尼斯
+    assert client.lookup_cached_only("尤文图斯", "乌迪内斯") is not None
+    assert client.lookup_cached_only("威尼斯", "萨索洛") is None

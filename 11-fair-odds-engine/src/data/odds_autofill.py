@@ -832,7 +832,74 @@ class TheOddsAPIClient:
             "remaining": self.remaining_requests,
         }
 
-    def fetch_sport_events(self, sport_key: str, force_refresh: bool = False) -> list[dict[str, Any]]:
+    def sync_fixtures_targeted(self, fixtures: list[Any], force_refresh: bool = False) -> dict[str, Any]:
+        """按用户精准筛选/勾选的具体场次列表定向刷新平博盘口（自动裁剪时间窗与联赛集合，杜绝刷到次日无关联赛浪费额度）。"""
+        if not fixtures:
+            return {"synced_sport_keys": [], "matched_fixtures": 0, "total_events": 0, "remaining": self.remaining_requests}
+
+        from datetime import timedelta, timezone
+
+        bjt_tz = timezone(timedelta(hours=8))
+        # 按 sport_key 归组目标场次，仅请求目标场次实际涉及的联赛，并收缩各自 UTC 开球时间窗
+        sk_to_fxs: dict[str, list[Any]] = {}
+        for fx in fixtures:
+            comp = str(getattr(fx, "competition", "") or "")
+            s_keys = SPORT_KEY_MAP.get(comp, [])
+            for sk in s_keys:
+                sk_to_fxs.setdefault(sk, []).append(fx)
+
+        total_events = 0
+        matched_cnt = 0
+        synced_keys: list[str] = []
+
+        for sk, fx_group in sk_to_fxs.items():
+            ko_utcs = []
+            for fx in fx_group:
+                ko = getattr(fx, "kickoff_time", None)
+                if isinstance(ko, datetime):
+                    ko_aware = ko.replace(tzinfo=bjt_tz) if ko.tzinfo is None else ko.astimezone(bjt_tz)
+                    ko_utcs.append(ko_aware.astimezone(timezone.utc))
+
+            t_from = (min(ko_utcs) - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ") if ko_utcs else None
+            t_to = (max(ko_utcs) + timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ") if ko_utcs else None
+
+            try:
+                evs = self.fetch_sport_events(
+                    sk,
+                    force_refresh=force_refresh,
+                    commence_from_utc=t_from,
+                    commence_to_utc=t_to,
+                    only_update_fixtures=fx_group,
+                )
+                total_events += len(evs)
+                synced_keys.append(sk)
+                for fx in fx_group:
+                    if any(
+                        _team_matches_api_name(fx.home_team, str(ev.get("home_team", "")))
+                        and _team_matches_api_name(fx.away_team, str(ev.get("away_team", "")))
+                        for ev in evs
+                    ):
+                        matched_cnt += 1
+            except (PermissionError, ValueError):
+                raise
+            except Exception as exc:
+                logger.warning("定向同步 %s 跳过: %s", sk, exc)
+
+        return {
+            "synced_sport_keys": synced_keys,
+            "matched_fixtures": matched_cnt,
+            "total_events": total_events,
+            "remaining": self.remaining_requests,
+        }
+
+    def fetch_sport_events(
+        self,
+        sport_key: str,
+        force_refresh: bool = False,
+        commence_from_utc: str | None = None,
+        commence_to_utc: str | None = None,
+        only_update_fixtures: list[Any] | None = None,
+    ) -> list[dict[str, Any]]:
         if not self.api_key:
             raise ValueError("尚未配置 The Odds API Key")
 
@@ -843,14 +910,20 @@ class TheOddsAPIClient:
             self.remaining_requests = entry.get("remaining")
             return entry.get("events", [])
 
+        req_params: dict[str, Any] = {
+            "apiKey": self.api_key,
+            "regions": "eu",
+            "markets": "h2h,spreads,totals",
+            "oddsFormat": "decimal",
+        }
+        if commence_from_utc:
+            req_params["commenceTimeFrom"] = commence_from_utc
+        if commence_to_utc:
+            req_params["commenceTimeTo"] = commence_to_utc
+
         resp = requests.get(
             f"{self.BASE_URL}/{sport_key}/odds",
-            params={
-                "apiKey": self.api_key,
-                "regions": "eu",
-                "markets": "h2h,spreads,totals",
-                "oddsFormat": "decimal",
-            },
+            params=req_params,
             timeout=12,
         )
         if resp.status_code == 401:
@@ -862,18 +935,42 @@ class TheOddsAPIClient:
         self.remaining_requests = resp.headers.get("x-requests-remaining")
         events = resp.json()
         if isinstance(events, list):
-            cache[sport_key] = {"ts": now, "remaining": self.remaining_requests, "events": events}
+            # 若指定了目标场次列表，则仅将匹配目标场次的最新盘口覆盖进本地缓存，既不抹掉其他已缓存比赛，也不混入无关场次
+            kept_events = events
+            if only_update_fixtures:
+                kept_events = [
+                    ev
+                    for ev in events
+                    if any(
+                        _team_matches_api_name(fx.home_team, str(ev.get("home_team", "")))
+                        and _team_matches_api_name(fx.away_team, str(ev.get("away_team", "")))
+                        for fx in only_update_fixtures
+                    )
+                ]
+
+            old_events = (entry.get("events") or []) if isinstance(entry, dict) else []
+            merged_by_id: dict[str, dict[str, Any]] = {}
+            for o_ev in old_events:
+                if isinstance(o_ev, dict):
+                    oid = str(o_ev.get("id") or f"{o_ev.get('home_team')}_{o_ev.get('away_team')}")
+                    merged_by_id[oid] = o_ev
+            for n_ev in kept_events:
+                if isinstance(n_ev, dict):
+                    nid = str(n_ev.get("id") or f"{n_ev.get('home_team')}_{n_ev.get('away_team')}")
+                    merged_by_id[nid] = n_ev
+
+            cache[sport_key] = {"ts": now, "remaining": self.remaining_requests, "events": list(merged_by_id.values())}
             # 同步维护近 36 小时赛前平博快照池（方便次日复盘昨日比赛时仍能自动带出平博赛前盘口）
             snap = cache.get("_rolling_events_36h")
             if not isinstance(snap, dict):
                 snap = {}
             snap = {k: v for k, v in snap.items() if isinstance(v, dict) and (now - float(v.get("saved_ts", 0))) <= 36 * 3600}
-            for ev in events:
+            for ev in kept_events:
                 ev_id = str(ev.get("id") or f"{ev.get('home_team')}_{ev.get('away_team')}")
                 snap[ev_id] = {"saved_ts": now, "ev": ev}
             cache["_rolling_events_36h"] = snap
             self._save_cache(cache)
-            return events
+            return kept_events
         return []
 
     def fetch_match_pinnacle_odds(

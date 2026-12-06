@@ -109,6 +109,7 @@ with _IMPORT_LOCK:
     )
     from src.data.odds_autofill import (  # noqa: E402
         ParsedOddsBundle,
+        SPORT_KEY_MAP,
         TheOddsAPIClient,
         autofill_from_upcoming_fixture,
         load_saved_odds_api_key,
@@ -472,7 +473,7 @@ with tab_live:
         now_bjt = datetime.now(BJT_TZ)
         now_ts = now_bjt.replace(tzinfo=None)
 
-        flt_c1, flt_c2, flt_c3, flt_c4 = st.columns([1.15, 0.95, 0.85, 0.90], vertical_alignment="bottom")
+        flt_c1, flt_c2, flt_c3 = st.columns([1.15, 0.95, 1.25], vertical_alignment="bottom")
         with flt_c1:
             src_mode = st.segmented_control(
                 f"数据源范围（近1天半归档共 {n_total} 场：体彩 {n_both + n_sp_only} + 雷速多出 {n_leisu_extra}）",
@@ -481,40 +482,102 @@ with tab_live:
             ) or "全部合并"
         with flt_c2:
             all_comps = sorted({f.competition for f in upcoming_list})
-            sel_comps = st.multiselect("按赛事筛选（选定后再刷平博极省额度！）", options=all_comps, default=[])
+            sel_comps = st.multiselect("① 按赛事筛选", options=all_comps, default=[])
         with flt_c3:
             time_win_mode = st.segmented_control(
-                "场次保留范围",
-                options=["保留近1天半(含完场)", "仅未开球"],
-                default="保留近1天半(含完场)",
-            ) or "保留近1天半(含完场)"
-        with flt_c4:
-            # 智能省流目标：若勾选了特定联赛则只刷勾选联赛；未勾选则只刷未来 18 小时内即将开球的联赛（绝不浪费额度刷已完场或3天后的球！）
-            if sel_comps:
-                smart_sync_comps = set(sel_comps)
-            else:
-                near_horizon_bjt = now_bjt + timedelta(hours=18)
-                smart_sync_comps = {
-                    f.competition
-                    for f in upcoming_list
-                    if now_bjt - timedelta(minutes=15) <= to_bjt_aware(f.kickoff_time) <= near_horizon_bjt
-                }
-                if not smart_sync_comps:
-                    smart_sync_comps = {
-                        f.competition
-                        for f in upcoming_list
-                        if to_bjt_aware(f.kickoff_time) >= now_bjt
-                    }
-            if st.button(":material/cloud_sync: 按需刷新『平博』盘口(省流)", type="primary", width="stretch"):
+                "② 开球时间窗（点『今晚/近12h』自动剔除次日场次！）",
+                options=["近1天半(含完场)", "今晚/近12h", "近24h内", "全部未开球"],
+                default="近1天半(含完场)",
+            ) or "近1天半(含完场)"
+
+        # 第一阶段：按数据源 + 赛事 + 时间窗粗筛候选场次
+        stage1_fixtures = []
+        for f in upcoming_list:
+            f_ko_bjt = to_bjt_aware(f.kickoff_time)
+            if time_win_mode == "今晚/近12h":
+                if not (now_bjt - timedelta(minutes=20) <= f_ko_bjt <= now_bjt + timedelta(hours=12)):
+                    continue
+            elif time_win_mode == "近24h内":
+                if not (now_bjt - timedelta(minutes=20) <= f_ko_bjt <= now_bjt + timedelta(hours=24)):
+                    continue
+            elif time_win_mode == "全部未开球":
+                if f_ko_bjt < now_bjt:
+                    continue
+            if src_mode == "仅体彩有赔率场次" and f.source_tag == "雷速推荐":
+                continue
+            if src_mode == "雷速多出焦点场" and f.source_tag != "雷速推荐":
+                continue
+            if sel_comps and f.competition not in sel_comps:
+                continue
+            stage1_fixtures.append(f)
+
+        # 第二阶段：支持具体单场/多场自由勾选（勾哪几场就只看、只刷、只入账哪几场！）
+        stage1_fx_map: dict[str, UpcomingFixture] = {
+            f"{f.match_num_str} | [{f.competition}] {f.home_team} vs {f.away_team} ({f.kickoff_time.strftime('%m-%d %H:%M')})": f
+            for f in stage1_fixtures
+        }
+        pick_c1, pick_c2 = st.columns([1.85, 0.95], vertical_alignment="bottom")
+        with pick_c1:
+            sel_match_labels = st.multiselect(
+                "③ 再按具体场次精准勾选（留空=显示上方筛出的全部场次；勾选后只刷新、只展示你勾的这几场，绝不带上次日比赛！）",
+                options=list(stage1_fx_map.keys()),
+                default=[],
+                placeholder="点击可勾选今晚最想重点刷新的 1~N 场具体比赛（例如只勾今晚两场，排除明晚场次）...",
+                key="tab1_specific_match_multiselect",
+            )
+
+        filtered_fixtures = [stage1_fx_map[k] for k in sel_match_labels] if sel_match_labels else stage1_fixtures
+
+        # 计算本次按钮将精准刷新的目标场次：
+        # - 若用户主动勾选了具体场次：100% 严格只刷勾选的场次；
+        # - 若未勾选具体场次，但选了赛事或时间窗：只刷当前筛选结果中尚未完场的场次（若未选时间窗且未选赛事，自动收缩至未来 16h 内省额度）
+        if sel_match_labels:
+            sync_target_fxs = [f for f in filtered_fixtures if to_bjt_aware(f.kickoff_time) >= now_bjt - timedelta(hours=2)]
+            if not sync_target_fxs:
+                sync_target_fxs = list(filtered_fixtures)
+        elif sel_comps or time_win_mode in ("今晚/近12h", "近24h内"):
+            sync_target_fxs = [f for f in filtered_fixtures if to_bjt_aware(f.kickoff_time) >= now_bjt - timedelta(minutes=20)]
+        else:
+            near_16h = now_bjt + timedelta(hours=16)
+            sync_target_fxs = [
+                f for f in filtered_fixtures if now_bjt - timedelta(minutes=20) <= to_bjt_aware(f.kickoff_time) <= near_16h
+            ]
+            if not sync_target_fxs:
+                sync_target_fxs = [f for f in filtered_fixtures if to_bjt_aware(f.kickoff_time) >= now_bjt]
+
+        est_sport_keys = {
+            sk
+            for fx in sync_target_fxs
+            for sk in SPORT_KEY_MAP.get(fx.competition, [])
+        }
+
+        with pick_c2:
+            btn_lbl = (
+                f":material/cloud_sync: 定向刷新平博 ({len(sync_target_fxs)}场 · {len(est_sport_keys)}联赛)"
+                if sync_target_fxs
+                else ":material/cloud_sync: 当前无待刷场次"
+            )
+            if st.button(
+                btn_lbl,
+                type="primary",
+                width="stretch",
+                disabled=(len(sync_target_fxs) == 0),
+                key="tab1_targeted_pin_sync_btn",
+            ):
                 if not odds_api_key:
                     st.warning("请先在左侧栏配置免费 The Odds API Key")
                 else:
-                    with st.spinner(f"正在定向拉取 {sorted(smart_sync_comps)} 平博实时欧赔+亚盘+大小球..."):
-                        sync_res = odds_client_live.sync_competitions_batch(smart_sync_comps, force_refresh=True)
+                    target_names = "、".join(f"{x.home_team}v{x.away_team}" for x in sync_target_fxs[:4])
+                    if len(sync_target_fxs) > 4:
+                        target_names += f" 等{len(sync_target_fxs)}场"
+                    with st.spinner(f"正在定向拉取【{target_names}】平博实时欧赔+亚盘+大小球..."):
+                        sync_res = odds_client_live.sync_fixtures_targeted(sync_target_fxs, force_refresh=True)
                         with BetLedgerStore(service.db_path, cloud_sync=True) as _ldg:
                             _clv_upd = _ldg.refresh_closing_odds_from_live_cache(ENGINE_ROOT / "data")
                     st.success(
-                        f"已定向同步 {len(sync_res['synced_sport_keys'])} 个联赛（覆盖 {sync_res['total_events']} 场 | 同步刷新账本收盘 CLV {_clv_upd} 单）| 剩余免费额度：{sync_res['remaining']}/500"
+                        f"已精准同步选定的 {sync_res['matched_fixtures']}/{len(sync_target_fxs)} 场比赛"
+                        f"（仅请求 {len(sync_res['synced_sport_keys'])} 个联赛时间窗 | 刷新账本收盘 CLV {_clv_upd} 单）"
+                        f" | 剩余免费额度：{sync_res['remaining']}/500"
                     )
 
         auto_lineup_lobby = st.toggle(
@@ -523,24 +586,11 @@ with tab_live:
             key="tab1_auto_lineup_toggle",
         )
 
-        hide_fin_flag = time_win_mode == "仅未开球"
-        filtered_fixtures = []
-        for f in upcoming_list:
-            f_ko_bjt = to_bjt_aware(f.kickoff_time)
-            if hide_fin_flag and f_ko_bjt < now_bjt:
-                continue
-            if src_mode == "仅体彩有赔率场次" and f.source_tag == "雷速推荐":
-                continue
-            if src_mode == "雷速多出焦点场" and f.source_tag != "雷速推荐":
-                continue
-            if sel_comps and f.competition not in sel_comps:
-                continue
-            filtered_fixtures.append(f)
         if not filtered_fixtures:
-            if hide_fin_flag:
-                st.info(f"当前北京时间（{now_bjt.strftime('%Y-%m-%d %H:%M')} UTC+8）下暂无未开球场次，已严格过滤早于当前时间的完场/已开赛场次。")
+            if time_win_mode != "近1天半(含完场)":
+                st.info(f"当前时间窗『{time_win_mode}』（北京时间 {now_bjt.strftime('%m-%d %H:%M')}）下暂无匹配场次，可切换时间窗查看。")
             else:
-                st.info("当前数据源与赛事筛选条件下暂无匹配场次，请放宽上方筛选条件或切换到『保留近1天半(含完场)』。")
+                st.info("当前数据源与赛事筛选条件下暂无匹配场次，请放宽上方筛选条件。")
 
         lobby_rows = []
         fixture_lookup: dict[str, UpcomingFixture] = {}
