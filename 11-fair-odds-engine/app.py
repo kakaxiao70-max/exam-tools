@@ -69,6 +69,8 @@ for _stale_mod in (
 
 from src.backtest.bet_ledger import BetLedgerStore  # noqa: E402
 from src.backtest.cloud_sync import (  # noqa: E402
+    format_github_sync_error,
+    get_last_sync_error,
     pull_and_merge_from_cloud,
     push_api_key_to_cloud,
     resolve_cloud_sync_config,
@@ -176,7 +178,11 @@ if not st.session_state.get("_cloud_sync_bootstrapped"):
         _cs_res = pull_and_merge_from_cloud(service.db_path, service.data_dir)
         st.session_state["_cloud_sync_status"] = _cs_res
     except Exception as _cs_exc:
-        st.session_state["_cloud_sync_status"] = {"ok": False, "enabled": True, "error": str(_cs_exc)}
+        st.session_state["_cloud_sync_status"] = {
+            "ok": False,
+            "enabled": True,
+            "error": format_github_sync_error(_cs_exc),
+        }
 
 
 def apply_odds_bundle_to_session(b: ParsedOddsBundle) -> None:
@@ -303,16 +309,15 @@ with st.sidebar:
                 st.success("API Key 已保存在当前容器；若要云端休眠/重部署永久不掉，建议写入 Streamlit Secrets！")
 
     _cs_cfg = resolve_cloud_sync_config(ENGINE_ROOT / "data")
-    with st.expander("云端永久同步设置 (GitHub 私有 Gist)", expanded=not _cs_cfg.is_enabled):
-        if _cs_cfg.is_enabled:
+    _cs_last = st.session_state.get("_cloud_sync_status") or {}
+    _cs_err = str(_cs_last.get("error") or get_last_sync_error(ENGINE_ROOT / "data") or "").strip()
+    with st.expander("云端永久同步设置 (GitHub 私有 Gist)", expanded=(not _cs_cfg.is_enabled) or bool(_cs_err)):
+        if _cs_cfg.is_enabled and not _cs_err:
             st.success(
                 f"已开启云端永久同步（来源：`{_cs_cfg.source}`"
                 + (f" ｜ Gist：`{_cs_cfg.gist_id[:8]}…`" if _cs_cfg.gist_id else " ｜ 自动创建私有 Gist")
                 + "）"
             )
-            _cs_last = st.session_state.get("_cloud_sync_status") or {}
-            if _cs_last.get("error"):
-                st.warning(f"上次云端同步异常：{_cs_last['error']}")
             if st.button(":material/cloud_done: 立即双向同步云端账本与 Key", width="stretch", key="sb_cloud_sync_now"):
                 try:
                     _cs_now = pull_and_merge_from_cloud(service.db_path, service.data_dir)
@@ -323,18 +328,34 @@ with st.sidebar:
                     )
                     st.rerun()
                 except Exception as _exc:
-                    st.error(f"云端同步失败：{_exc}")
+                    _fmt_e = format_github_sync_error(_exc)
+                    st.session_state["_cloud_sync_status"] = {"ok": False, "enabled": True, "error": _fmt_e}
+                    st.error(f"云端同步失败：{_fmt_e}")
         else:
+            if _cs_err:
+                st.error(f"⚠️ 云端同步未生效（来源 `{_cs_cfg.source}` 报错，新注单尚未备份到云端）：\n{_cs_err}")
+                if st.button(":material/refresh: 重试云端同步", width="stretch", key="sb_cloud_retry_btn"):
+                    try:
+                        _cs_now = pull_and_merge_from_cloud(service.db_path, service.data_dir)
+                        st.session_state["_cloud_sync_status"] = _cs_now
+                        st.rerun()
+                    except Exception as _exc:
+                        st.session_state["_cloud_sync_status"] = {
+                            "ok": False,
+                            "enabled": True,
+                            "error": format_github_sync_error(_exc),
+                        }
+                        st.rerun()
             st.caption(
-                "在 Streamlit Cloud 右下角 **Manage app → ⋮ → Settings → Secrets** 填入以下两行，即可让平博 Key 与实盘注单永久不丢失："
+                "在 Streamlit Cloud 右下角 **Manage app → ⋮ → Settings → Secrets** 填入真实 GitHub PAT（右上角头像 → Settings → Developer settings → Personal access tokens → Tokens (classic) → 勾选 **gist**）："
             )
             st.code(
                 'THE_ODDS_API_KEY = "你的TheOddsAPIKey"\n'
-                'GITHUB_TOKEN = "你的GitHub_PAT(勾选gist权限)"',
+                'GITHUB_TOKEN = "ghp_你的真实GitHubToken"',
                 language="toml",
             )
             _in_tok = st.text_input(
-                "或在此临时填入 GitHub Token (仅当前容器有效)",
+                "或在此直接填入/替换新 GitHub Token 立即生效",
                 type="password",
                 placeholder="ghp_... / github_pat_...",
                 key="sb_gist_tok_input",
@@ -345,18 +366,20 @@ with st.sidebar:
                 placeholder="留空自动管理",
                 key="sb_gist_id_input",
             ).strip()
-            if st.button("启用云端私有 Gist 同步", width="stretch", key="sb_gist_save_btn"):
+            if st.button("验证并启用云端私有 Gist 同步", width="stretch", key="sb_gist_save_btn"):
                 if not _in_tok:
-                    st.warning("请先填入 GitHub Token（需具备 gist 读写权限）")
+                    st.warning("请先填入以 ghp_ 或 github_pat_ 开头的真实 GitHub Token（需具备 gist 读写权限）")
                 else:
-                    save_cloud_sync_credentials(ENGINE_ROOT / "data", _in_tok, _in_gid)
+                    save_cloud_sync_credentials(ENGINE_ROOT / "data", _in_tok, _in_gid, override=True)
                     try:
                         _cs_now = pull_and_merge_from_cloud(service.db_path, service.data_dir)
                         st.session_state["_cloud_sync_status"] = _cs_now
                         st.success(f"云端同步已激活并完成合并（共 {_cs_now.get('total_bets', 0)} 单）！")
                         st.rerun()
                     except Exception as _exc:
-                        st.error(f"GitHub Gist 连接失败：{_exc}")
+                        _fmt_e = format_github_sync_error(_exc)
+                        st.session_state["_cloud_sync_status"] = {"ok": False, "enabled": True, "error": _fmt_e}
+                        st.error(f"GitHub Gist 连接失败：{_fmt_e}")
 
     with st.expander("按需同步五大联赛 Understat 单场真实 xG 外部源", expanded=False):
         st.caption("本地已默认开启五大联赛跨库射门质量 NPxG 注入；网络畅通时可额外拉取 Understat 赛季单场 xG 缓存。")
@@ -1239,7 +1262,14 @@ with tab_single:
                                 stake=float(custom_stake_t2),
                                 notes="单场看盘器锁存" + (" (含阵容修正)" if tab2_lineup_inp.is_active else ""),
                             )
-                        st.success("已锁存入『实盘账本与 CLV 审计』页签！完场同步后将自动批改红黑与结算盈亏。")
+                        _rec_err = get_last_sync_error(service.data_dir)
+                        if resolve_cloud_sync_config(service.data_dir).is_enabled and _rec_err:
+                            st.session_state["_cloud_sync_status"] = {"ok": False, "enabled": True, "error": _rec_err}
+                            st.warning(
+                                f"注单已记入当前临时容器，但云端 Gist 备份失败（{_rec_err}）！请先修复左侧 GitHub Token 或导出 CSV，否则容器休眠后会丢失。"
+                            )
+                        else:
+                            st.success("已锁存入『实盘账本与 CLV 审计』页签！完场同步后将自动批改红黑与结算盈亏。")
             else:
                 st.info("请勾选上方盘口开关以查看 EV 与凯利建议。")
 
@@ -1573,9 +1603,15 @@ with tab_ledger:
             st.success(tab4_sync_msg[1])
 
     _cs_tab4_cfg = resolve_cloud_sync_config(ENGINE_ROOT / "data")
-    if _cs_tab4_cfg.is_enabled:
+    _cs_tab4_last = st.session_state.get("_cloud_sync_status") or {}
+    _cs_tab4_err = str(_cs_tab4_last.get("error") or get_last_sync_error(ENGINE_ROOT / "data") or "").strip()
+    if _cs_tab4_cfg.is_enabled and not _cs_tab4_err:
         st.caption(
             "☁️ 云端永久同步已开启（GitHub 私有 Gist）：新增注单、红黑结算与平博 API Key 均自动双向备份，容器休眠或更新代码不丢失！"
+        )
+    elif _cs_tab4_err:
+        st.warning(
+            f"⚠️ 云端 Gist 备份当前未生效（{_cs_tab4_err}）！在左侧边栏修复 GitHub Token 前，容器休眠或重新部署会重置临时账本，请先修复 Token 或导出 CSV 备份。"
         )
     else:
         st.caption(

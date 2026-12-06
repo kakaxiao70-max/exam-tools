@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import inspect
 from dataclasses import dataclass
 from typing import Literal
 import numpy as np
@@ -166,13 +167,18 @@ class MLResidualCalibrator:
             y_tr, y_val = y_int[:cal_split], y_int[cal_split:]
 
             sub_clf = self._build_lgbm()
+            eval_kwargs = (
+                {"eval_X": (X_val,), "eval_y": (y_val,)}
+                if "eval_X" in inspect.signature(sub_clf.fit).parameters
+                else {"eval_set": [(X_val, y_val)]}
+            )
             sub_clf.fit(
                 X_tr,
                 y_tr,
                 init_score=np.log(p_tr),
-                eval_set=[(X_val, y_val)],
                 eval_init_score=[np.log(p_val)],
                 callbacks=[lgb.early_stopping(stopping_rounds=15, verbose=False)],
+                **eval_kwargs,
             )
             best_iter = max(5, int(sub_clf.best_iteration_ or self.config.n_estimators))
             val_raw = np.log(p_val) + np.asarray(sub_clf.predict(X_val, raw_score=True), dtype=float)

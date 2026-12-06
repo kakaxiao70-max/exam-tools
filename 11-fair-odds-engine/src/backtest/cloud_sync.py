@@ -70,16 +70,38 @@ def _write_local_sync_state(data_dir: str | Path, state: dict[str, Any]) -> None
     tmp.replace(cfg_p)
 
 
-def _read_secret_or_env(keys: tuple[str, ...]) -> tuple[str, str]:
+def _clean_github_token(raw: Any) -> str:
+    """清洗并校验 GitHub PAT，剔除误带的引号/Bearer前缀，并自动拦截中文占位模板。"""
+    s = str(raw or "").strip().strip('"').strip("'").strip()
+    for prefix in ("Bearer ", "bearer ", "token ", "Token "):
+        if s.startswith(prefix):
+            s = s[len(prefix) :].strip()
+    while s.startswith("ghp_ghp_"):
+        s = "ghp_" + s[len("ghp_ghp_") :]
+    while s.startswith("github_pat_github_pat_"):
+        s = "github_pat_" + s[len("github_pat_github_pat_") :]
+    if not s:
+        return ""
+    if not s.isascii() or " " in s:
+        return ""
+    low = s.lower()
+    if low in {"your_token", "your_github_token", "ghp_xxx", "github_pat_xxx", "xxx", "none", "null"}:
+        return ""
+    return s
+
+
+def _read_secret_or_env(keys: tuple[str, ...], is_token: bool = False) -> tuple[str, str]:
     for k in keys:
-        val = os.environ.get(k, "").strip()
+        raw_val = os.environ.get(k, "").strip()
+        val = _clean_github_token(raw_val) if is_token else raw_val.strip('"').strip("'").strip()
         if val:
             return val, f"env:{k}"
     try:
         import streamlit as st
 
         for k in keys:
-            val = str(st.secrets.get(k, "")).strip()
+            raw_val = str(st.secrets.get(k, "")).strip()
+            val = _clean_github_token(raw_val) if is_token else raw_val.strip('"').strip("'").strip()
             if val:
                 return val, f"secrets:{k}"
     except Exception:
@@ -88,32 +110,66 @@ def _read_secret_or_env(keys: tuple[str, ...]) -> tuple[str, str]:
 
 
 def resolve_cloud_sync_config(data_dir: str | Path) -> CloudSyncConfig:
-    """按 环境变量 → Streamlit Secrets → 本地缓存 顺序解析 GitHub Gist 同步凭证。"""
+    """解析 GitHub Gist 同步凭证；若用户在侧边栏主动覆盖过 Token，优先使用覆盖值以便即时排障。"""
     token_keys = ("FAIR_ODDS_GIST_TOKEN", "GITHUB_GIST_TOKEN", "GITHUB_TOKEN")
     gist_keys = ("FAIR_ODDS_GIST_ID", "GITHUB_GIST_ID")
 
-    token, src = _read_secret_or_env(token_keys)
-    gist_id, _ = _read_secret_or_env(gist_keys)
-
     local_st = _read_local_sync_state(data_dir)
-    if not token:
-        local_tok = str(local_st.get("github_token", "")).strip()
-        if local_tok:
-            token = local_tok
-            src = "local_file"
+    local_tok = _clean_github_token(local_st.get("github_token", ""))
+    local_gid = str(local_st.get("gist_id", "")).strip()
+
+    if local_st.get("override_token") and local_tok:
+        token, src = local_tok, "local_override"
+    else:
+        token, src = _read_secret_or_env(token_keys, is_token=True)
+        if not token and local_tok:
+            token, src = local_tok, "local_file"
+
+    gist_id, _ = _read_secret_or_env(gist_keys, is_token=False)
     if not gist_id:
-        gist_id = str(local_st.get("gist_id", "")).strip()
+        gist_id = local_gid
 
     return CloudSyncConfig(token=token, gist_id=gist_id, source=src)
 
 
-def save_cloud_sync_credentials(data_dir: str | Path, token: str, gist_id: str = "") -> None:
+def save_cloud_sync_credentials(data_dir: str | Path, token: str, gist_id: str = "", override: bool = True) -> None:
     """在本地运行目录保存 Gist 同步凭证（并保留已有的删除记录等状态）。"""
     st_obj = _read_local_sync_state(data_dir)
-    st_obj["github_token"] = (token or "").strip()
+    cleaned = _clean_github_token(token)
+    st_obj["github_token"] = cleaned
+    st_obj["override_token"] = bool(override and cleaned)
     if gist_id.strip():
         st_obj["gist_id"] = gist_id.strip()
     _write_local_sync_state(data_dir, st_obj)
+
+
+def get_last_sync_error(data_dir: str | Path) -> str:
+    """读取最近一次云同步错误信息（空串代表正常或未触发错误）。"""
+    return str(_read_local_sync_state(data_dir).get("last_error", "") or "").strip()
+
+
+def _record_sync_outcome(data_dir: str | Path, error_msg: str = "") -> None:
+    st_obj = _read_local_sync_state(data_dir)
+    st_obj["last_error"] = error_msg
+    if not error_msg:
+        st_obj["last_sync_at"] = bjt_now_naive().strftime("%Y-%m-%dT%H:%M:%S")
+    _write_local_sync_state(data_dir, st_obj)
+
+
+def format_github_sync_error(exc: Exception) -> str:
+    """将 GitHub API 401/403 等异常转换为清晰可操作的中文排障说明。"""
+    msg = str(exc)
+    if "401" in msg:
+        return (
+            "401 认证失败：当前 GITHUB_TOKEN 无效、已过期、或误填了非 GitHub Key "
+            "（正确格式应以 ghp_ 或 github_pat_ 开头，请重新生成并在 Secrets 更新）"
+        )
+    if "403" in msg or "Resource not accessible by personal access token" in msg:
+        return (
+            "403 权限不足：该 GitHub Token 未开通 Gist 读写权限 "
+            "（Classic Token 请勾选 gist；Fine-grained Token 请在 Account permissions 将 Gists 设为 Read and write）"
+        )
+    return msg
 
 
 def record_local_deleted_key(data_dir: str | Path, match_key: str) -> None:
@@ -295,7 +351,11 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
     from ..data.odds_autofill import get_config_file_path, load_saved_odds_api_key, save_odds_api_key
     from .bet_ledger import LEDGER_SCHEMA_SQL
 
-    gid, remote_ledger, remote_cfg = _fetch_remote_gist_payload(cfg, data_dir)
+    try:
+        gid, remote_ledger, remote_cfg = _fetch_remote_gist_payload(cfg, data_dir)
+    except Exception as exc:
+        _record_sync_outcome(data_dir, format_github_sync_error(exc))
+        raise
 
     # 1. 双向同步 The Odds API Key
     remote_api_key = str(remote_cfg.get("the_odds_api_key") or "").strip()
@@ -471,6 +531,7 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
         _patch_gist(cfg, gid, files_payload)
         pushed = True
 
+    _record_sync_outcome(data_dir, "")
     return {
         "ok": True,
         "enabled": True,
@@ -510,11 +571,10 @@ def push_ledger_to_cloud(db_path: str | Path, data_dir: str | Path) -> bool:
             }
         }
         _patch_gist(cfg, gid, payload)
-        st_obj = _read_local_sync_state(data_dir)
-        st_obj["last_sync_at"] = bjt_now_naive().strftime("%Y-%m-%dT%H:%M:%S")
-        _write_local_sync_state(data_dir, st_obj)
+        _record_sync_outcome(data_dir, "")
         return True
-    except Exception:
+    except Exception as exc:
+        _record_sync_outcome(data_dir, format_github_sync_error(exc))
         return False
 
 
@@ -533,6 +593,8 @@ def push_api_key_to_cloud(data_dir: str | Path, api_key: str) -> bool:
             }
         }
         _patch_gist(cfg, gid, payload)
+        _record_sync_outcome(data_dir, "")
         return True
-    except Exception:
+    except Exception as exc:
+        _record_sync_outcome(data_dir, format_github_sync_error(exc))
         return False

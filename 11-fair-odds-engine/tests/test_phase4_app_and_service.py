@@ -58,14 +58,31 @@ def test_streamlit_app_headless_render():
     """使用 Streamlit 官方 AppTest 无头引擎验证 app.py 全页面组件渲染及『送入 Tab 2』按钮交互零异常。"""
     from streamlit.testing.v1 import AppTest
 
-    app_path = Path(__file__).resolve().parents[1] / "app.py"
-    at = AppTest.from_file(str(app_path), default_timeout=45)
-    at.run()
-    assert not at.exception, f"Streamlit 看板渲染抛出异常: {at.exception}"
-    assert len(at.metric) >= 4
+    engine_root = Path(__file__).resolve().parents[1]
+    app_path = engine_root / "app.py"
+    # 快照并在测试后还原实时缓存文件，防止跑测试污染生产 data/ 目录与 git 状态
+    cache_files = [
+        engine_root / "data" / "leisu_guide_cache.html",
+        engine_root / "data" / "today_upcoming_cache.json",
+        engine_root / "data" / "raw_live" / "rolling_fixtures_archive.json",
+    ]
+    snapshots = {p: p.read_bytes() if p.exists() else None for p in cache_files}
 
-    # 模拟点击『送入 Tab 2 单场看盘器』按钮，验证 on_click 回调无 StreamlitWidgetAlreadyInstantiatedError
-    send_btns = [b for b in at.button if "送入" in b.label]
-    if send_btns:
-        send_btns[0].click().run()
-        assert not at.exception, f"点击『送入 Tab 2』按钮抛出异常: {at.exception}"
+    try:
+        at = AppTest.from_file(str(app_path), default_timeout=45)
+        at.run()
+        assert not at.exception, f"Streamlit 看板渲染抛出异常: {at.exception}"
+        assert len(at.metric) >= 4
+
+        # 模拟点击『送入 Tab 2 单场看盘器』按钮，验证 on_click 回调无 StreamlitWidgetAlreadyInstantiatedError
+        send_btns = [b for b in at.button if "送入" in b.label]
+        if send_btns:
+            send_btns[0].click().run()
+            assert not at.exception, f"点击『送入 Tab 2』按钮抛出异常: {at.exception}"
+    finally:
+        for p, orig in snapshots.items():
+            if orig is None:
+                if p.exists():
+                    p.unlink()
+            else:
+                p.write_bytes(orig)

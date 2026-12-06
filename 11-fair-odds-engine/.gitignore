@@ -3,5 +3,6 @@ __pycache__/
 .pytest_cache/
 data/raw_live/odds_api_config.json
 data/raw_live/the_odds_api_cache.json
+data/raw_live/cloud_sync_config.json
 data/leisu_guide_cache.html
 data/today_upcoming_cache.json

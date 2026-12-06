@@ -193,6 +193,32 @@ class PanVaultRequestHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
+    def _is_loopback(self) -> bool:
+        host = (self.client_address[0] or "").strip()
+        return host in ("127.0.0.1", "::1", "::ffff:127.0.0.1")
+
+    def _is_lan_allowed_file(self, fpath: Path) -> bool:
+        """LAN 设备仅允许访问工作区目录内文件，或在 user_workspace.json 中已明确挂载的本地资料。"""
+        try:
+            resolved = fpath.resolve()
+        except Exception:
+            return False
+        try:
+            resolved.relative_to(WORKSPACE_ROOT.resolve())
+            return True
+        except ValueError:
+            pass
+        if WORKSPACE_STATE_FILE.exists():
+            try:
+                saved = json.loads(WORKSPACE_STATE_FILE.read_text(encoding="utf-8"))
+                for item in saved.get("materials") or []:
+                    lp = (item.get("localFilePath") or "").strip()
+                    if lp and Path(lp).resolve() == resolved:
+                        return True
+            except Exception:
+                pass
+        return False
+
     def _send_json(self, status: int, payload: dict) -> None:
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -279,6 +305,10 @@ class PanVaultRequestHandler(http.server.SimpleHTTPRequestHandler):
             self._send_json(403, {"ok": False, "error": f"暂不支持直读该后缀：{ext}"})
             return
 
+        if not self._is_loopback() and not self._is_lan_allowed_file(fpath):
+            self._send_json(403, {"ok": False, "error": "安全策略：局域网设备仅允许读取已挂载到研习台的文件"})
+            return
+
         if ext == ".docx":
             html_bytes = render_docx_to_html(fpath)
             self.send_response(200)
@@ -346,6 +376,9 @@ class PanVaultRequestHandler(http.server.SimpleHTTPRequestHandler):
                 self.wfile.write(buf)
 
     def _handle_scan_folder(self, data: dict) -> None:
+        if not self._is_loopback():
+            self._send_json(403, {"ok": False, "error": "安全策略：仅允许本机扫描本地磁盘目录"})
+            return
         raw_dir = str(data.get("folderPath") or "").strip().strip('"').strip("'")
         if not raw_dir:
             self._send_json(400, {"ok": False, "error": "请输入本地文件夹路径"})
@@ -415,18 +448,26 @@ def get_primary_lan_ip() -> str:
 
 
 def is_already_serving(port: int) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.15):
+            pass
+    except OSError:
+        return False
     url = f"http://127.0.0.1:{port}/api/ping"
     try:
-        with urllib.request.urlopen(url, timeout=0.8) as resp:
+        with urllib.request.urlopen(url, timeout=0.6) as resp:
             return resp.status == 200
     except Exception:
         return False
 
 
 def pick_port(preferred: int) -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        if s.connect_ex(("127.0.0.1", preferred)) != 0:
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(("0.0.0.0", preferred))
             return preferred
+    except OSError:
+        pass
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
@@ -436,6 +477,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="启动 10-pan-vault 云盘研习台")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="本地服务端口 (默认 8110)")
     parser.add_argument("--no-open", action="store_true", help="仅启动服务，不自动弹开浏览器")
+    parser.add_argument("--local-only", action="store_true", help="仅监听本机 127.0.0.1，不向局域网开放")
     args = parser.parse_args()
 
     if is_already_serving(args.port):
@@ -446,13 +488,14 @@ def main() -> None:
         return
 
     port = pick_port(args.port)
+    bind_host = "127.0.0.1" if args.local_only else "0.0.0.0"
     lan_ip = get_primary_lan_ip()
     url = f"http://127.0.0.1:{port}{TARGET_PATH}"
     lan_url = f"http://{lan_ip}:{port}{TARGET_PATH}"
     hub_url = f"http://127.0.0.1:{port}/index.html"
 
     handler = functools.partial(PanVaultRequestHandler, directory=str(WORKSPACE_ROOT))
-    server = ReusableTCPServer(("0.0.0.0", port), handler)
+    server = ReusableTCPServer((bind_host, port), handler)
 
     print("=" * 64)
     print("  10-pan-vault · 云盘研习台（支持电脑 + 手机 + iPad 实时同步）")

@@ -203,3 +203,21 @@ def test_cloud_sync_delete_tombstone_and_readd(tmp_path, monkeypatch) -> None:
     c3_db = c3_data / "fair_odds.db"
     res3 = cloud_sync.pull_and_merge_from_cloud(c3_db, c3_data)
     assert res3["inserted_from_cloud"] == 1
+
+
+def test_placeholder_rejection_and_local_override(monkeypatch, tmp_path: Path) -> None:
+    """防止中文模板占位符误亮绿灯，且当 env:GITHUB_TOKEN 报 401 时侧边栏填入的新 Token 可直接覆盖生效。"""
+    data_dir = tmp_path / "data"
+    monkeypatch.setenv("GITHUB_TOKEN", "你的GitHub_PAT(勾选gist权限)")
+    cfg_placeholder = cloud_sync.resolve_cloud_sync_config(data_dir)
+    assert cfg_placeholder.is_enabled is False
+
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_expired_broken_token")
+    cfg_env = cloud_sync.resolve_cloud_sync_config(data_dir)
+    assert cfg_env.is_enabled is True
+    assert cfg_env.source == "env:GITHUB_TOKEN"
+
+    cloud_sync.save_cloud_sync_credentials(data_dir, '"Bearer ghp_ghp_fresh_valid_token"', override=True)
+    cfg_override = cloud_sync.resolve_cloud_sync_config(data_dir)
+    assert cfg_override.token == "ghp_fresh_valid_token"
+    assert cfg_override.source == "local_override"
