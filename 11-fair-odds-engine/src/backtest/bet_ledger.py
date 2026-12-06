@@ -61,6 +61,22 @@ CREATE INDEX IF NOT EXISTS idx_bet_ledger_kickoff ON bet_ledger(kickoff_time);
 FD_EN_TO_SPORTTERY_CN: dict[str, str] = {en: cn for cn, en in reversed(list(SPORTTERY_CN_TO_FD_EN.items()))}
 
 
+MARKET_DISPLAY_META: dict[str, tuple[str, str]] = {
+    "1x2": ("胜平负", "🏆"),
+    "ah": ("亚盘让球", "⚖️"),
+    "hhad": ("让球胜平负", "🎯"),
+    "ou": ("大小球", "⚽"),
+    "ttg": ("总进球", "🔢"),
+    "hafu": ("半全场", "⏱️"),
+    "crs": ("精确比分", "🎯"),
+}
+
+
+def get_market_cn_name(market: str) -> str:
+    m = (market or "").strip().lower()
+    return MARKET_DISPLAY_META.get(m, (m.upper(), "📊"))[0]
+
+
 @dataclass
 class LedgerSummary:
     """实盘账本核心统计指标汇总。"""
@@ -167,6 +183,48 @@ def settle_single_bet(
         ht_c = "h" if ht_h > ht_a else ("d" if ht_h == ht_a else "a")
         ft_c = "h" if hg > ag else ("d" if hg == ag else "a")
         if code.lower() == f"{ht_c}{ft_c}":
+            return round(st * (odds - 1.0), 2), "WIN"
+        return round(-st, 2), "LOSS"
+
+    if mkt == "ttg":
+        tot_g = hg + ag
+        norm_c = code.strip().lower().replace("球", "").replace("goals", "").strip()
+        is_hit = False
+        if norm_c in ("7+", ">=7", "7plus"):
+            is_hit = tot_g >= 7
+        elif norm_c in ("4+", ">=4"):
+            is_hit = tot_g >= 4
+        elif "-" in norm_c:
+            parts = norm_c.split("-", 1)
+            try:
+                lo_g, hi_g = int(parts[0].strip()), int(parts[1].strip())
+                is_hit = lo_g <= tot_g <= hi_g
+            except ValueError:
+                return None
+        else:
+            try:
+                exact_g = int(norm_c)
+                is_hit = (tot_g >= 7) if exact_g >= 7 else (tot_g == exact_g)
+            except ValueError:
+                return None
+        if is_hit:
+            return round(st * (odds - 1.0), 2), "WIN"
+        return round(-st, 2), "LOSS"
+
+    if mkt == "crs":
+        norm_score = code.strip().replace(":", "-").replace(" ", "")
+        if norm_score.lower() in ("other", "胜其它", "平其它", "负其它"):
+            if norm_score == "胜其它":
+                is_crs_hit = hg > ag and (hg > 5 or ag > 2)
+            elif norm_score == "平其它":
+                is_crs_hit = hg == ag and hg > 3
+            elif norm_score == "负其它":
+                is_crs_hit = hg < ag and (ag > 5 or hg > 2)
+            else:
+                is_crs_hit = max(hg, ag) >= 5
+        else:
+            is_crs_hit = norm_score == f"{hg}-{ag}"
+        if is_crs_hit:
             return round(st * (odds - 1.0), 2), "WIN"
         return round(-st, 2), "LOSS"
 
@@ -295,6 +353,83 @@ class BetLedgerStore:
             if sync_cloud:
                 self.sync_to_cloud()
         return int(cur.lastrowid or 0)
+
+    def record_many_bets(self, items: list[dict[str, Any]]) -> int:
+        """批量高速写入多条高信心预测/注单，最后统一触发一次云端 Gist 同步，避免逐条网络往返卡顿。"""
+        if not items:
+            return 0
+        count = 0
+        for it in items:
+            self.record_bet(
+                kickoff_time=it["kickoff_time"],
+                league_pool=str(it["league_pool"]),
+                competition=str(it["competition"]),
+                home_team=str(it["home_team"]),
+                away_team=str(it["away_team"]),
+                market=str(it["market"]),
+                selection_code=str(it["selection_code"]),
+                selection_label=str(it["selection_label"]),
+                line=it.get("line"),
+                model_prob=float(it["model_prob"]),
+                fair_odds=float(it["fair_odds"]),
+                taken_odds=float(it["taken_odds"]),
+                stake=float(it.get("stake", 100.0)),
+                notes=str(it.get("notes", "")),
+                sync_cloud=False,
+            )
+            count += 1
+        if self.cloud_sync and count > 0:
+            self.sync_to_cloud()
+        return count
+
+    def get_category_accuracy_stats(self) -> list[dict[str, Any]]:
+        """按玩法类别（胜平负/亚盘/让球/大小球/总进球/半全场/精确比分）统计预测准确率、理论期望对比与 ROI。"""
+        df = self.list_dataframe()
+        if df.empty:
+            return []
+
+        order_keys = list(MARKET_DISPLAY_META.keys())
+        present = [m for m in order_keys if m in set(df["market"].str.lower())]
+        for extra_m in sorted(set(df["market"].str.lower()) - set(order_keys)):
+            present.append(extra_m)
+
+        stats: list[dict[str, Any]] = []
+        for mkt in present:
+            sub = df[df["market"].str.lower() == mkt]
+            tot = len(sub)
+            pend = int((sub["status"] == "PENDING").sum())
+            settled = sub[sub["status"].isin(["WIN", "HALF_WIN", "PUSH", "HALF_LOSS", "LOSS"])]
+            n_set = len(settled)
+            win_c = float((settled["status"] == "WIN").sum() + 0.5 * (settled["status"] == "HALF_WIN").sum())
+            loss_c = float((settled["status"] == "LOSS").sum() + 0.5 * (settled["status"] == "HALF_LOSS").sum())
+            push_c = int((settled["status"] == "PUSH").sum())
+            denom = win_c + loss_c
+            hit_pct = round(win_c / denom * 100.0, 1) if denom > 0 else None
+            exp_pct = round(float(settled["model_prob"].mean()) * 100.0, 1) if n_set > 0 else round(float(sub["model_prob"].mean()) * 100.0, 1)
+            diff_pct = round(hit_pct - exp_pct, 1) if hit_pct is not None else None
+            staked_s = float(settled["stake"].sum()) if n_set > 0 else 0.0
+            pnl_s = float(settled["pnl"].fillna(0.0).sum()) if n_set > 0 else 0.0
+            roi_pct = round(pnl_s / staked_s * 100.0, 1) if staked_s > 0 else 0.0
+            cn_name, icon = MARKET_DISPLAY_META.get(mkt, (mkt.upper(), "📊"))
+            stats.append(
+                {
+                    "market": mkt,
+                    "name": cn_name,
+                    "icon": icon,
+                    "total": tot,
+                    "settled": n_set,
+                    "pending": pend,
+                    "wins": win_c,
+                    "pushes": push_c,
+                    "losses": loss_c,
+                    "hit_rate_pct": hit_pct,
+                    "expected_pct": exp_pct,
+                    "edge_vs_expected_pct": diff_pct,
+                    "net_pnl": round(pnl_s, 1),
+                    "roi_pct": roi_pct,
+                }
+            )
+        return stats
 
     def update_closing_odds(self, bet_id: int, closing_odds: float) -> None:
         """更新指定注单的临场收盘赔率并重算 CLV% (`taken_odds / closing_odds - 1`)。"""

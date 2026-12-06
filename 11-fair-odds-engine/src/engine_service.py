@@ -1229,3 +1229,191 @@ class FairOddsPricingService:
             lineup_report=lineup_rep,
             betfair_report=bf_rep,
         )
+
+
+def build_match_confident_picks(
+    out: MatchPricingOutput,
+    kickoff_time: datetime,
+    league_pool: str,
+    competition: str,
+    sim_stake: float = 100.0,
+    include_multi_categories: bool = True,
+) -> list[dict[str, Any]]:
+    """提取单场比赛所有达到信心阈值或正期望值的买点（突破仅限第1名限制，覆盖胜平负/让球/亚盘/大小球/总进球/半全场/精确比分）。"""
+    if out.low_sample_warning:
+        return []
+
+    picks: list[dict[str, Any]] = []
+    seen_markets: set[str] = set()
+
+    # 1. 盘口机会池：所有满足正 EV (>= +1.5%) 且凯利 > 0 的高质量买点全部收入（不限于排第 1 的那一项）
+    for opp in out.opportunities:
+        ev_v = float(opp.get("预期收益率 EV", 0.0))
+        kf_v = float(opp.get("0.25x凯利比例", 0.0))
+        if 0.015 <= ev_v <= 0.50 and kf_v > 0:
+            mkt_code = str(opp["市场"]).lower()
+            seen_markets.add(mkt_code)
+            stk = float(opp.get("建议注额", 0.0))
+            picks.append(
+                {
+                    "kickoff_time": kickoff_time,
+                    "league_pool": league_pool,
+                    "competition": competition,
+                    "home_team": out.home_team,
+                    "away_team": out.away_team,
+                    "market": mkt_code,
+                    "selection_code": str(opp["选项代码"]),
+                    "selection_label": str(opp["方向"]),
+                    "line": opp.get("盘口线"),
+                    "model_prob": float(opp["模型概率"]),
+                    "fair_odds": float(opp["模型公平赔率"]),
+                    "taken_odds": float(opp["当前市场赔率"]),
+                    "stake": stk if stk >= 10.0 else sim_stake,
+                    "notes": f"高信正EV ({ev_v*100:+.1f}%)",
+                }
+            )
+
+    if not include_multi_categories:
+        return picks
+
+    # 2. 胜平负高把握预测（若未因盘口正EV入选，但模型单边胜率 >= 56%）
+    if "1x2" not in seen_markets:
+        p1x2 = out.final_probs_1x2
+        best_i = int(np.argmax(p1x2))
+        if p1x2[best_i] >= 0.56:
+            c_map = [("H", "主胜 (1)"), ("D", "平局 (X)"), ("A", "客胜 (2)")]
+            sc, sl = c_map[best_i]
+            mp = float(p1x2[best_i])
+            fo = float(out.fair_odds_1x2[best_i])
+            picks.append(
+                {
+                    "kickoff_time": kickoff_time,
+                    "league_pool": league_pool,
+                    "competition": competition,
+                    "home_team": out.home_team,
+                    "away_team": out.away_team,
+                    "market": "1x2",
+                    "selection_code": sc,
+                    "selection_label": sl,
+                    "line": None,
+                    "model_prob": mp,
+                    "fair_odds": fo,
+                    "taken_odds": round(max(1.12, fo * 0.96), 2),
+                    "stake": sim_stake,
+                    "notes": f"模型高信胜平负 ({mp*100:.1f}%)",
+                }
+            )
+
+    # 3. 大小球高把握预测（若未因盘口入选，且 2.5 球大/小模型有效概率 >= 57%）
+    if "ou" not in seen_markets:
+        o_bk, u_bk = price_totals(out.score_matrix, 2.5)
+        best_ou = ("over", "大球 Over 2.5", o_bk) if o_bk.effective_prob >= u_bk.effective_prob else ("under", "小球 Under 2.5", u_bk)
+        if best_ou[2].effective_prob >= 0.57:
+            bk_obj = best_ou[2]
+            picks.append(
+                {
+                    "kickoff_time": kickoff_time,
+                    "league_pool": league_pool,
+                    "competition": competition,
+                    "home_team": out.home_team,
+                    "away_team": out.away_team,
+                    "market": "ou",
+                    "selection_code": best_ou[0],
+                    "selection_label": best_ou[1],
+                    "line": 2.5,
+                    "model_prob": round(float(bk_obj.effective_prob), 4),
+                    "fair_odds": round(float(bk_obj.fair_odds), 3),
+                    "taken_odds": round(max(1.15, float(bk_obj.fair_odds) * 0.96), 2),
+                    "stake": sim_stake,
+                    "notes": f"模型高信大小球 ({bk_obj.effective_prob*100:.1f}%)",
+                }
+            )
+
+    # 4. 总进球区间高信心预测（0-1球 / 2-3球 / 4+球 集中度 >= 46%）
+    mat = out.score_matrix.matrix
+    n_r, n_c = mat.shape
+    ig, jg = np.meshgrid(np.arange(n_r), np.arange(n_c), indexing="ij")
+    tot_grid = ig + jg
+    p_01 = float(mat[tot_grid <= 1].sum())
+    p_23 = float(mat[(tot_grid >= 2) & (tot_grid <= 3)].sum())
+    p_4p = float(mat[tot_grid >= 4].sum())
+    bands = [("0-1", "总进球 0-1球", p_01), ("2-3", "总进球 2-3球", p_23), ("4+", "总进球 4+球", p_4p)]
+    top_band = max(bands, key=lambda x: x[2])
+    if top_band[2] >= 0.46:
+        fo_b = round(1.0 / max(top_band[2], 1e-6), 2)
+        picks.append(
+            {
+                "kickoff_time": kickoff_time,
+                "league_pool": league_pool,
+                "competition": competition,
+                "home_team": out.home_team,
+                "away_team": out.away_team,
+                "market": "ttg",
+                "selection_code": top_band[0],
+                "selection_label": top_band[1],
+                "line": None,
+                "model_prob": round(top_band[2], 4),
+                "fair_odds": fo_b,
+                "taken_odds": round(max(1.18, fo_b * 0.95), 2),
+                "stake": sim_stake,
+                "notes": f"模型高信总进球 ({top_band[2]*100:.1f}%)",
+            }
+        )
+
+    # 5. 半全场高信心或正 EV 剧本（正 EV 剧本概率 >= 14%，或头号剧本概率 >= 27%）
+    if out.htft_analysis:
+        ht_pick = None
+        bvp = out.htft_analysis.best_value_pick
+        if bvp and float(bvp["模型概率"]) >= 0.14:
+            ht_pick = bvp
+        elif out.htft_analysis.rows and float(out.htft_analysis.rows[0]["模型概率"]) >= 0.27:
+            ht_pick = out.htft_analysis.rows[0]
+        if ht_pick is not None:
+            mp_ht = float(ht_pick["模型概率"])
+            fo_ht = float(ht_pick["无水公平赔率"])
+            mo_ht = float(ht_pick["体彩半全场赔率"]) if ht_pick.get("体彩半全场赔率") else round(max(1.25, fo_ht * 0.93), 2)
+            picks.append(
+                {
+                    "kickoff_time": kickoff_time,
+                    "league_pool": league_pool,
+                    "competition": competition,
+                    "home_team": out.home_team,
+                    "away_team": out.away_team,
+                    "market": "hafu",
+                    "selection_code": str(ht_pick["代码"]).lower(),
+                    "selection_label": f"半全场 {ht_pick['半全场选项']}",
+                    "line": None,
+                    "model_prob": mp_ht,
+                    "fair_odds": fo_ht,
+                    "taken_odds": mo_ht,
+                    "stake": sim_stake,
+                    "notes": f"模型高信半全场 ({mp_ht*100:.1f}%)",
+                }
+            )
+
+    # 6. 精确比分波胆高集中度预测（Top-1 波胆发生概率 >= 11.0%）
+    if out.top5_scores:
+        s0 = out.top5_scores[0]
+        p_s0 = float(s0["prob"])
+        if p_s0 >= 0.11:
+            fo_s0 = float(s0["fair_odds"])
+            picks.append(
+                {
+                    "kickoff_time": kickoff_time,
+                    "league_pool": league_pool,
+                    "competition": competition,
+                    "home_team": out.home_team,
+                    "away_team": out.away_team,
+                    "market": "crs",
+                    "selection_code": str(s0["score"]),
+                    "selection_label": f"波胆 {s0['score']}",
+                    "line": None,
+                    "model_prob": round(p_s0, 4),
+                    "fair_odds": round(fo_s0, 2),
+                    "taken_odds": round(max(2.0, fo_s0 * 0.90), 2),
+                    "stake": round(sim_stake * 0.5, 1),
+                    "notes": f"Top1高信波胆 ({p_s0*100:.1f}%)",
+                }
+            )
+
+    return picks

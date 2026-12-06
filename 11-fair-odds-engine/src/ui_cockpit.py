@@ -2074,3 +2074,237 @@ def render_leisu_broadcast_theater(
         },
         key=key,
     )
+
+
+def inject_institutional_theme_css() -> None:
+    """注入机构级暗黑金融玻璃拟态全局美化样式（提升卡片层次感、等宽数字对齐与交互光效）。"""
+    st.markdown(
+        """
+        <style>
+        /* 全局字体与数字等宽排版 */
+        .block-container {
+            padding-top: 1.4rem !important;
+            padding-bottom: 2.5rem !important;
+        }
+        [data-testid="stMetric"] {
+            background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(9, 14, 26, 0.96)) !important;
+            border: 1px solid rgba(56, 189, 248, 0.16) !important;
+            border-radius: 12px !important;
+            padding: 14px 16px !important;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+            transition: transform 0.18s ease, border-color 0.18s ease !important;
+        }
+        [data-testid="stMetric"]:hover {
+            transform: translateY(-2px);
+            border-color: rgba(16, 185, 129, 0.42) !important;
+        }
+        [data-testid="stMetricValue"] {
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.02em;
+            font-weight: 700 !important;
+        }
+        /* 顶部页签胶囊光效 */
+        button[data-baseweb="tab"] {
+            font-weight: 600 !important;
+            border-radius: 8px 8px 0 0 !important;
+            padding: 8px 14px !important;
+            transition: background-color 0.15s ease !important;
+        }
+        button[data-baseweb="tab"][aria-selected="true"] {
+            background: rgba(16, 185, 129, 0.10) !important;
+        }
+        /* 带边框容器微光质感 */
+        [data-testid="stVerticalBlockBorderWrapper"] {
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.62), rgba(10, 15, 28, 0.78)) !important;
+            border-color: rgba(148, 163, 184, 0.16) !important;
+            border-radius: 13px !important;
+        }
+        /* 全维度分类准确率卡片墙 */
+        .acc-wall-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 10px 0 10px 0;
+        }
+        .acc-wall-title {
+            font-size: 15.5px;
+            font-weight: 700;
+            color: #f1f5f9;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .acc-wall-sub {
+            font-size: 12.5px;
+            color: #94a3b8;
+        }
+        .acc-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+        .acc-card {
+            background: linear-gradient(145deg, rgba(17, 26, 46, 0.94), rgba(9, 14, 26, 0.98));
+            border: 1px solid rgba(56, 189, 248, 0.18);
+            border-radius: 13px;
+            padding: 14px 15px;
+            box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+            position: relative;
+            overflow: hidden;
+        }
+        .acc-card.empty-cat {
+            opacity: 0.58;
+            border-style: dashed;
+            border-color: rgba(148, 163, 184, 0.18);
+        }
+        .acc-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+        .acc-cat-name {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #e2e8f0;
+        }
+        .acc-cnt-pill {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(30, 41, 59, 0.85);
+            color: #94a3b8;
+            border: 1px solid rgba(148, 163, 184, 0.18);
+        }
+        .acc-main-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 6px;
+            margin-bottom: 7px;
+        }
+        .acc-big-num {
+            font-size: 25px;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            color: #f8fafc;
+            letter-spacing: -0.02em;
+        }
+        .acc-edge-tag {
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 6px;
+        }
+        .edge-pos { background: rgba(16, 185, 129, 0.16); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); }
+        .edge-neg { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.28); }
+        .edge-wait { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.28); }
+        .acc-bar-bg {
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(30, 41, 59, 0.9);
+            overflow: hidden;
+            margin-bottom: 9px;
+        }
+        .acc-bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.4s ease;
+        }
+        .acc-foot {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11.5px;
+            color: #94a3b8;
+            font-variant-numeric: tabular-nums;
+        }
+        .roi-pos { color: #34d399; font-weight: 700; }
+        .roi-neg { color: #fb7185; font-weight: 700; }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_category_accuracy_wall(cat_stats: list[dict[str, Any]]) -> None:
+    """渲染全维度七大预测类别（胜平负/亚盘/让球/大小球/总进球/半全场/精确比分）可视化准确率卡片矩阵。"""
+    all_tracks = [
+        ("1x2", "胜平负", "🏆"),
+        ("ah", "亚盘让球", "⚖️"),
+        ("hhad", "让球胜平负", "🎯"),
+        ("ou", "大小球", "⚽"),
+        ("ttg", "总进球", "🔢"),
+        ("hafu", "半全场", "⏱️"),
+        ("crs", "精确比分", "🎯"),
+    ]
+    by_mkt = {str(s["market"]).lower(): s for s in cat_stats}
+
+    cards_html: list[str] = []
+    for code, cn_name, icon in all_tracks:
+        st_item = by_mkt.get(code)
+        if not st_item:
+            cards_html.append(
+                f'<div class="acc-card empty-cat">'
+                f'<div class="acc-top"><span class="acc-cat-name">{icon} {cn_name}</span>'
+                f'<span class="acc-cnt-pill">暂无记录</span></div>'
+                f'<div class="acc-main-row"><span class="acc-big-num" style="color:#64748b">—</span>'
+                f'<span class="acc-edge-tag edge-wait">待录入</span></div>'
+                f'<div class="acc-bar-bg"><div class="acc-bar-fill" style="width:0%"></div></div>'
+                f'<div class="acc-foot"><span>可在大厅或看盘器一键加入</span><span>ROI —</span></div>'
+                f"</div>"
+            )
+            continue
+
+        hit_pct = st_item["hit_rate_pct"]
+        exp_pct = st_item["expected_pct"]
+        diff_pct = st_item["edge_vs_expected_pct"]
+        n_set = st_item["settled"]
+        n_pend = st_item["pending"]
+
+        if hit_pct is None:
+            big_txt = "待开奖"
+            tag_cls = "edge-wait"
+            tag_txt = f"理论预期 {exp_pct:.0f}%"
+            bar_w = min(100.0, max(6.0, exp_pct))
+            bar_color = "linear-gradient(90deg, #0284c7, #38bdf8)"
+        else:
+            big_txt = f"{hit_pct:.1f}%"
+            if (diff_pct or 0.0) >= 0.0:
+                tag_cls = "edge-pos"
+                tag_txt = f"超预期 {diff_pct:+.1f}%"
+                bar_color = "linear-gradient(90deg, #059669, #10b981, #34d399)"
+            else:
+                tag_cls = "edge-neg"
+                tag_txt = f"理论 {exp_pct:.0f}% ({diff_pct:+.1f}%)"
+                bar_color = "linear-gradient(90deg, #d97706, #f59e0b)"
+            bar_w = min(100.0, max(6.0, hit_pct))
+
+        roi_v = float(st_item["roi_pct"])
+        roi_cls = "roi-pos" if roi_v >= 0 else "roi-neg"
+        roi_txt = f"ROI {roi_v:+.1f}%" if n_set > 0 else "待结算"
+        wl_txt = f"{st_item['wins']:g}红·{st_item['pushes']}走·{st_item['losses']:g}黑"
+
+        cards_html.append(
+            f'<div class="acc-card">'
+            f'<div class="acc-top"><span class="acc-cat-name">{icon} {cn_name}</span>'
+            f'<span class="acc-cnt-pill">已结 {n_set} | 待开 {n_pend}</span></div>'
+            f'<div class="acc-main-row"><span class="acc-big-num">{big_txt}</span>'
+            f'<span class="acc-edge-tag {tag_cls}">{tag_txt}</span></div>'
+            f'<div class="acc-bar-bg"><div class="acc-bar-fill" style="width:{bar_w:.1f}%;background:{bar_color}"></div></div>'
+            f'<div class="acc-foot"><span>{wl_txt}</span><span class="{roi_cls}">{roi_txt}</span></div>'
+            f"</div>"
+        )
+
+    html_block = (
+        '<div class="acc-wall-header">'
+        '<div class="acc-wall-title">🎯 全维度玩法分类预测准确率矩阵（实测命中率 vs 模型理论预期率）</div>'
+        '<div class="acc-wall-sub">注：半全场(9选1)/精确比分天然赔率高、理论概率低，只要「超预期」为正即代表模型具有显著正收益优势</div>'
+        "</div>"
+        '<div class="acc-grid">' + "".join(cards_html) + "</div>"
+    )
+    st.markdown(html_block, unsafe_allow_html=True)
