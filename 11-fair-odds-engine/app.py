@@ -97,6 +97,7 @@ with _IMPORT_LOCK:
                 except Exception:
                     pass
     setattr(sys, "_fair_odds_src_sig", _cur_sig)
+    _SRC_SIG_HASH = hash(_cur_sig)
 
     from src.backtest.bet_ledger import BetLedgerStore, MARKET_DISPLAY_META, get_market_cn_name  # noqa: E402
     from src.backtest.cloud_sync import (  # noqa: E402
@@ -152,20 +153,20 @@ inject_institutional_theme_css()
 
 
 @st.cache_resource
-def get_pricing_service(_ver: int = 19) -> FairOddsPricingService:
-    """初始化精算服务（版本键联动刷新，避免热重载后旧服务持有过期类引用）。"""
+def get_pricing_service(_ver: int = 20, _sig: int = 0) -> FairOddsPricingService:
+    """初始化精算服务（自动绑定源码签名哈希，任何 src/*.py 热更新后自动重建实例，杜绝持有旧类引用）。"""
     return FairOddsPricingService(ENGINE_ROOT / "data")
 
 
 @st.cache_data(ttl=180)
-def _cached_today_upcoming_dicts(_ver: int = 19) -> list[dict]:
+def _cached_today_upcoming_dicts(_ver: int = 20, _sig: int = 0) -> list[dict]:
     """以纯基础字典列表缓存今日全球实时待赛列表，彻底杜绝热重载后 dataclass Pickle 序列化报错。"""
-    return [asdict(f) for f in get_pricing_service().fetch_today_upcoming(include_leisu=True)]
+    return [asdict(f) for f in get_pricing_service(_sig=_SRC_SIG_HASH).fetch_today_upcoming(include_leisu=True)]
 
 
 def cached_today_upcoming() -> list[UpcomingFixture]:
     """缓存 3 分钟的今日全球实时待赛列表（中国体彩 + 雷速推荐页 + 近36h归档 + 半全场HAFU）。"""
-    return [UpcomingFixture(**row) for row in _cached_today_upcoming_dicts()]
+    return [UpcomingFixture(**row) for row in _cached_today_upcoming_dicts(_sig=_SRC_SIG_HASH)]
 
 
 cached_today_upcoming.clear = _cached_today_upcoming_dicts.clear  # type: ignore[attr-defined]
@@ -204,7 +205,7 @@ def render_score_heatmap(matrix: np.ndarray, home_team: str, away_team: str) -> 
     return fig
 
 
-service = get_pricing_service()
+service = get_pricing_service(_sig=_SRC_SIG_HASH)
 
 if not st.session_state.get("_cloud_sync_bootstrapped"):
     st.session_state["_cloud_sync_bootstrapped"] = True
@@ -1801,6 +1802,8 @@ with tab_ledger:
         )
 
     with BetLedgerStore(service.db_path, cloud_sync=True) as ledger_ui:
+        # 打开账本页时先做一次零网络的毫秒级本地完场库+同场兄弟单自动扫描批改
+        ledger_ui.auto_settle_pending_bets()
         ldg_summary = ledger_ui.get_summary()
         ldg_df = ledger_ui.list_dataframe()
 

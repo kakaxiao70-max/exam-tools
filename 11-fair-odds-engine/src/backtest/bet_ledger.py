@@ -177,7 +177,18 @@ def settle_single_bet(
         return round(pnl, 2), label
 
     if mkt == "hafu":
-        c_low = code.strip().lower()
+        c_low = (
+            code.strip()
+            .lower()
+            .replace("/", "")
+            .replace("-", "")
+            .replace("1", "h")
+            .replace("x", "d")
+            .replace("2", "a")
+            .replace("胜", "h")
+            .replace("平", "d")
+            .replace("负", "a")
+        )
         if len(c_low) != 2 or c_low[0] not in "hda" or c_low[1] not in "hda":
             return None
         ft_c = "h" if hg > ag else ("d" if hg == ag else "a")
