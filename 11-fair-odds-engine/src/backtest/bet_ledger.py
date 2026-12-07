@@ -177,12 +177,21 @@ def settle_single_bet(
         return round(pnl, 2), label
 
     if mkt == "hafu":
+        c_low = code.strip().lower()
+        if len(c_low) != 2 or c_low[0] not in "hda" or c_low[1] not in "hda":
+            return None
+        ft_c = "h" if hg > ag else ("d" if hg == ag else "a")
+        # 全场 0:0 时上半场必然是 0:0 (d)
+        if hg == 0 and ag == 0:
+            ht_home_goals, ht_away_goals = 0, 0
+        # 数学短路规则：即便海外源暂缺半场比分，只要全场赛果与半全场第2位不符（如全场2:2平局但买了胜胜1/1），已 100% 确定全输！
+        if c_low[1] != ft_c:
+            return round(-st, 2), "LOSS"
         if ht_home_goals is None or ht_away_goals is None:
             return None
         ht_h, ht_a = int(ht_home_goals), int(ht_away_goals)
         ht_c = "h" if ht_h > ht_a else ("d" if ht_h == ht_a else "a")
-        ft_c = "h" if hg > ag else ("d" if hg == ag else "a")
-        if code.lower() == f"{ht_c}{ft_c}":
+        if c_low == f"{ht_c}{ft_c}":
             return round(st * (odds - 1.0), 2), "WIN"
         return round(-st, 2), "LOSS"
 
@@ -553,8 +562,14 @@ class BetLedgerStore:
 
         for b in pendings:
             b_date = datetime.fromisoformat(b["kickoff_time"]).date()
-            cands = match_idx.get((str(b["home_team"]).strip(), str(b["away_team"]).strip()), [])
-            hit = next((c for c in cands if abs((b_date - c[0]).days) <= 2), None)
+            cands = [
+                c
+                for c in match_idx.get((str(b["home_team"]).strip(), str(b["away_team"]).strip()), [])
+                if abs((b_date - c[0]).days) <= 2
+            ]
+            # 优先选用带完整半场比分 (ht_home_goals IS NOT NULL) 的赛果记录，确保半全场注单顺利批改
+            cands.sort(key=lambda c: (c[3] is None or c[4] is None, abs((b_date - c[0]).days)))
+            hit = cands[0] if cands else None
             if hit is None:
                 continue
 

@@ -163,11 +163,76 @@ def parse_openligadb_matches(
     return out
 
 
+def _extract_espn_halftime_scores(comp: dict[str, Any], home_c: dict[str, Any], away_c: dict[str, Any], hg: int, ag: int) -> tuple[int | None, int | None]:
+    """从 ESPN Scoreboard competition 节点提取上半场比分（优先 linescores，其次 0:0 铁律与进球事件分钟数）。"""
+    if hg == 0 and ag == 0:
+        return 0, 0
+
+    def _p1_from_linescores(c_obj: dict[str, Any]) -> int | None:
+        ls = c_obj.get("linescores")
+        if not isinstance(ls, list) or not ls:
+            return None
+        for item in ls:
+            if isinstance(item, dict) and item.get("period") in (1, "1"):
+                try:
+                    return int(float(item.get("value", 0)))
+                except (TypeError, ValueError):
+                    return None
+        if isinstance(ls[0], dict) and "value" in ls[0]:
+            try:
+                return int(float(ls[0]["value"]))
+            except (TypeError, ValueError):
+                return None
+        return None
+
+    ht_h = _p1_from_linescores(home_c)
+    ht_a = _p1_from_linescores(away_c)
+    if ht_h is not None and ht_a is not None and ht_h <= hg and ht_a <= ag:
+        return ht_h, ht_a
+
+    # 备选：从进球事件明细 details 统计上半场（<=45' 含 45'+补时）进球数
+    details = comp.get("details")
+    h_id = str((home_c.get("team") or {}).get("id") or "")
+    a_id = str((away_c.get("team") or {}).get("id") or "")
+    if isinstance(details, list) and details and h_id and a_id:
+        g_h_1h = 0
+        g_a_1h = 0
+        g_tot = 0
+        for d in details:
+            if not isinstance(d, dict):
+                continue
+            if not (d.get("scoringPlay") or d.get("isGoal")):
+                continue
+            if d.get("shootout"):
+                continue
+            tid = str((d.get("team") or {}).get("id") or "")
+            if tid not in (h_id, a_id):
+                continue
+            g_tot += 1
+            clk = str((d.get("clock") or {}).get("displayValue") or "").strip()
+            # 识别上半场时间标签：如 "12'", "45'", "45'+2'"（排除 "46'"~"120'"）
+            m_min = re.match(r"^(\d+)", clk)
+            is_p1 = False
+            if (d.get("period") or {}).get("number") == 1:
+                is_p1 = True
+            elif m_min and int(m_min.group(1)) <= 45:
+                is_p1 = True
+            if is_p1:
+                if tid == h_id:
+                    g_h_1h += 1
+                else:
+                    g_a_1h += 1
+        if g_tot == hg + ag and g_h_1h <= hg and g_a_1h <= ag:
+            return g_h_1h, g_a_1h
+
+    return None, None
+
+
 def parse_espn_scoreboard_events(
     payload: dict[str, Any],
     slug: str,
 ) -> list[tuple[str, str, datetime, int, int, int | None, int | None, str]]:
-    """解析 ESPN Public Scoreboard JSON 中的已完场（completed=True）赛果。"""
+    """解析 ESPN Public Scoreboard JSON 中的已完场（completed=True）赛果（含上半场比分提取）。"""
     out: list[tuple[str, str, datetime, int, int, int | None, int | None, str]] = []
     for ev in (payload.get("events") or []):
         status_type = ((ev.get("status") or {}).get("type") or {})
@@ -176,7 +241,8 @@ def parse_espn_scoreboard_events(
         comps = ev.get("competitions") or []
         if not comps:
             continue
-        competitors = comps[0].get("competitors") or []
+        comp0 = comps[0]
+        competitors = comp0.get("competitors") or []
         home_c = next((c for c in competitors if c.get("homeAway") == "home"), None)
         away_c = next((c for c in competitors if c.get("homeAway") == "away"), None)
         if not (home_c and away_c):
@@ -188,13 +254,14 @@ def parse_espn_scoreboard_events(
             ag = int(float(away_c.get("score")))
         except (TypeError, ValueError):
             continue
+        ht_h, ht_a = _extract_espn_halftime_scores(comp0, home_c, away_c, hg, ag)
         dt_str = str(ev.get("date") or "").strip()
         try:
             dt_bjt = to_bjt_aware(datetime.fromisoformat(dt_str.replace("Z", "+00:00"))).replace(tzinfo=None)
         except Exception:
             dt_bjt = bjt_now_naive()
         ev_id = str(ev.get("id") or f"{dt_bjt:%Y%m%d}_{h_name}_{a_name}")
-        out.append((h_name, a_name, dt_bjt, hg, ag, None, None, f"OS_ESPN_{slug}_{ev_id}"))
+        out.append((h_name, a_name, dt_bjt, hg, ag, ht_h, ht_a, f"OS_ESPN_{slug}_{ev_id}"))
     return out
 
 

@@ -198,3 +198,49 @@ def test_sync_fixtures_targeted_saves_quota_and_merges_cache(monkeypatch, tmp_pa
     # 验证只缓存了勾选的尤文图斯，未混入未勾选的明晚威尼斯
     assert client.lookup_cached_only("尤文图斯", "乌迪内斯") is not None
     assert client.lookup_cached_only("威尼斯", "萨索洛") is None
+
+
+def test_hafu_ft_mismatch_short_circuit_and_espn_ht_extraction() -> None:
+    """无半场比分时全场不符直接判负（全场0:0直接推知半场0:0），且 ESPN linescores/details 可提取上半场比分。"""
+    from src.data.overseas_scores import parse_espn_scoreboard_events
+
+    # 1. 无半场比分但全场已不符 -> 100% 确定 LOSS（覆盖拉齐奥 2:2 买 hh、前进之鹰 3:2 买 aa、纽卡 0:1 买 hh）
+    assert settle_single_bet("hafu", "hh", None, 2.80, 100.0, 2, 2, None, None) == (-100.0, "LOSS")
+    assert settle_single_bet("hafu", "aa", None, 2.40, 100.0, 3, 2, None, None) == (-100.0, "LOSS")
+    assert settle_single_bet("hafu", "hh", None, 2.60, 100.0, 0, 1, None, None) == (-100.0, "LOSS")
+    # 全场 0:0 必然半场 0:0 -> dd 全赢
+    assert settle_single_bet("hafu", "dd", None, 4.50, 100.0, 0, 0, None, None) == (350.0, "WIN")
+    # 全场相符但半场未知（如全场 3:2 买 hh/dh/ah）-> 仍保持 None 待补半场比分
+    assert settle_single_bet("hafu", "hh", None, 2.80, 100.0, 3, 2, None, None) is None
+
+    # 2. ESPN linescores 与 details 上半场比分提取
+    mock_espn = {
+        "events": [
+            {
+                "id": "7001",
+                "date": "2026-12-06T14:00Z",
+                "status": {"type": {"completed": True}},
+                "competitions": [
+                    {
+                        "competitors": [
+                            {
+                                "homeAway": "home",
+                                "score": "2",
+                                "team": {"id": "10", "displayName": "Lazio"},
+                                "linescores": [{"value": 1.0, "period": 1}, {"value": 1.0, "period": 2}],
+                            },
+                            {
+                                "homeAway": "away",
+                                "score": "2",
+                                "team": {"id": "20", "displayName": "Atalanta"},
+                                "linescores": [{"value": 0.0, "period": 1}, {"value": 2.0, "period": 2}],
+                            },
+                        ]
+                    }
+                ],
+            }
+        ]
+    }
+    parsed = parse_espn_scoreboard_events(mock_espn, "ita.1")
+    assert len(parsed) == 1
+    assert parsed[0][3:7] == (2, 2, 1, 0)
