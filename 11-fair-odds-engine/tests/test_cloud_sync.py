@@ -270,3 +270,113 @@ def test_live_fixtures_bidirectional_gist_sync(monkeypatch, tmp_path: Path) -> N
     assert len(cloud_arch) == 1
     assert cloud_arch[0]["home_team"] == "阿森纳"
     assert cloud_arch[0]["leisu_intel"] == "主队伤员复出"
+
+
+def test_cloud_sync_legacy_remote_payload_without_closing_fair_prob(monkeypatch, tmp_path: Path) -> None:
+    """验证远端 Gist 为不含 closing_fair_prob 字段的旧版 JSON 时，拉取合并向后兼容且不抹除本地已回填的去水概率。"""
+    server = _FakeGistServer()
+    server.install(monkeypatch)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_test_legacy_token")
+    monkeypatch.delenv("GITHUB_GIST_ID", raising=False)
+
+    # 预先在假 Gist 服务器放入一份不含 closing_fair_prob 键的旧版远端账本
+    legacy_bets = [
+        {
+            "match_key": "2026-12-04::东京FC::川崎前锋::ah::home::-0.75",
+            "created_at": "2026-12-04T15:00:00",
+            "kickoff_time": "2026-12-04T17:30:00",
+            "league_pool": "GLOBAL_CLUB",
+            "competition": "日职",
+            "home_team": "东京FC",
+            "away_team": "川崎前锋",
+            "market": "ah",
+            "selection_code": "home",
+            "selection_label": "主 -0.75",
+            "line": -0.75,
+            "model_prob": 0.62,
+            "fair_odds": 1.61,
+            "taken_odds": 1.88,
+            "ev_at_placement": 0.1656,
+            "closing_odds": 1.88,
+            "clv_pct": 0.0,
+            "stake": 250.0,
+            "status": "HALF_WIN",
+            "pnl": 110.0,
+            "final_score": "1:0",
+            "ht_score": None,
+            "settled_at": "2026-12-04T20:00:00",
+            "notes": "旧版远端单边记录",
+        },
+        {
+            "match_key": "2026-12-05::阿森纳::切尔西::1x2::H::none",
+            "created_at": "2026-12-05T18:00:00",
+            "kickoff_time": "2026-12-05T23:00:00",
+            "league_pool": "E0",
+            "competition": "英超",
+            "home_team": "阿森纳",
+            "away_team": "切尔西",
+            "market": "1x2",
+            "selection_code": "H",
+            "selection_label": "主胜",
+            "line": None,
+            "model_prob": 0.58,
+            "fair_odds": 1.72,
+            "taken_odds": 1.98,
+            "ev_at_placement": 0.1484,
+            "closing_odds": 1.80,
+            "clv_pct": 10.0,
+            "stake": 100.0,
+            "status": "WIN",
+            "pnl": 98.0,
+            "final_score": "2:0",
+            "ht_score": "1:0",
+            "settled_at": "2026-12-06T01:00:00",
+            "notes": "旧版远端未去水记录",
+        },
+    ]
+    server.gists["legacy_gist_1"] = {
+        "id": "legacy_gist_1",
+        "description": cloud_sync.GIST_DESCRIPTION,
+        "public": False,
+        "files": {
+            cloud_sync.LEDGER_FILENAME: {
+                "content": json.dumps(
+                    {"version": 1, "updated_at": "2026-12-06T01:05:00", "bets": legacy_bets, "deleted_keys": {}},
+                    ensure_ascii=False,
+                )
+            }
+        },
+    }
+
+    # 本地库已对第 2 单完成了 Shin 去水回填
+    local_data = tmp_path / "local" / "data"
+    local_db = local_data / "fair_odds.db"
+    with BetLedgerStore(local_db, cloud_sync=False) as store:
+        b2 = store.record_bet(
+            datetime(2026, 12, 5, 23, 0), "E0", "英超", "阿森纳", "切尔西",
+            "1x2", "H", "主胜", None, 0.58, 1.72, 1.98, 100.0, sync_cloud=False,
+        )
+        store.settle_bet_by_score(b2, 2, 0, 1, 0)
+        store.update_closing_odds(b2, 1.80, opponent_odds=[3.80, 4.60])
+
+    res = cloud_sync.pull_and_merge_from_cloud(local_db, local_data)
+    assert res["ok"] is True
+    assert res["inserted_from_cloud"] == 1
+
+    with BetLedgerStore(local_db, cloud_sync=False) as store_after:
+        df = store_after.list_dataframe()
+        assert len(df) == 2
+        r_tokyo = df[df["home_team"] == "东京FC"].iloc[0]
+        r_ars = df[df["home_team"] == "阿森纳"].iloc[0]
+        # 旧版缺列记录默认补 None，不报错不丢单
+        assert r_tokyo["closing_fair_prob"] is None or str(r_tokyo["closing_fair_prob"]) == "nan"
+        # 本地已去水的记录绝不被旧版远端 None 覆盖
+        assert float(r_ars["closing_fair_prob"]) > 0.50
+        # 旧版缺 execution_tier / raw_model_prob / market_fair_prob 列时向后兼容，自动回填分层且不抹掉本地已有校准埋点
+        assert r_tokyo["execution_tier"] == "LIVE_CORE"
+        assert r_ars["execution_tier"] == "LIVE_CORE"
+        assert float(r_ars["raw_model_prob"]) == 0.58
+        summary = store_after.get_summary()
+        assert summary.clv_tracked_count == 1
+        assert summary.raw_clv_only_count == 1

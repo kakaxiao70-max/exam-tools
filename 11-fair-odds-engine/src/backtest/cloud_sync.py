@@ -338,7 +338,7 @@ def _merge_fixture_dicts(
             merged_by_key[k] = dict(item)
         else:
             cur = merged_by_key[k]
-            for fld in ("had_odds", "hhad_line", "hhad_odds", "ou25_implied_odds", "hafu_odds", "leisu_intel", "home_rank", "away_rank"):
+            for fld in ("had_odds", "hhad_line", "hhad_odds", "ou25_implied_odds", "hafu_odds", "ttg_odds", "leisu_intel", "home_rank", "away_rank"):
                 val = item.get(fld)
                 if val not in (None, "", [], {}):
                     cur[fld] = val
@@ -352,12 +352,12 @@ def _merge_fixture_dicts(
 
 
 def _read_all_local_bets(db_path: str | Path) -> list[dict[str, Any]]:
-    from .bet_ledger import LEDGER_SCHEMA_SQL
+    from .bet_ledger import ensure_ledger_schema
 
     conn = sqlite3.connect(str(db_path))
     conn.row_factory = sqlite3.Row
     try:
-        conn.executescript(LEDGER_SCHEMA_SQL)
+        ensure_ledger_schema(conn)
         rows = conn.execute("SELECT * FROM bet_ledger ORDER BY kickoff_time ASC, bet_id ASC").fetchall()
         out = []
         for r in rows:
@@ -370,6 +370,8 @@ def _read_all_local_bets(db_path: str | Path) -> list[dict[str, Any]]:
 
 
 def _bets_signature(bets: list[dict[str, Any]]) -> dict[str, tuple[Any, ...]]:
+    from ..pricing.risk_policy import classify_execution_tier
+
     return {
         str(b.get("match_key", "")): (
             b.get("status"),
@@ -377,7 +379,11 @@ def _bets_signature(bets: list[dict[str, Any]]) -> dict[str, tuple[Any, ...]]:
             b.get("final_score"),
             b.get("ht_score"),
             b.get("closing_odds"),
+            b.get("closing_fair_prob"),
             b.get("clv_pct"),
+            b.get("raw_model_prob"),
+            b.get("market_fair_prob"),
+            b.get("execution_tier") or classify_execution_tier(str(b.get("market") or "")),
             b.get("stake"),
             b.get("taken_odds"),
             b.get("notes"),
@@ -408,7 +414,8 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
         return {"ok": False, "enabled": False, "reason": "未配置 GITHUB_TOKEN"}
 
     from ..data.odds_autofill import get_config_file_path, load_saved_odds_api_key, save_odds_api_key
-    from .bet_ledger import LEDGER_SCHEMA_SQL
+    from ..pricing.risk_policy import VALID_EXECUTION_TIERS, classify_execution_tier
+    from .bet_ledger import ensure_ledger_schema
 
     try:
         gid, remote_ledger, remote_cfg, remote_fixtures = _fetch_remote_gist_payload(cfg, data_dir)
@@ -453,7 +460,7 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
     conn = sqlite3.connect(str(db_path))
     conn.row_factory = sqlite3.Row
     try:
-        conn.executescript(LEDGER_SCHEMA_SQL)
+        ensure_ledger_schema(conn)
         local_rows = conn.execute("SELECT * FROM bet_ledger").fetchall()
         local_by_key = {str(r["match_key"]): dict(r) for r in local_rows}
 
@@ -465,11 +472,14 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
                 local_by_key.pop(mk, None)
                 deleted_local += 1
 
-        # 将云端新增或更新的结算/收盘状态合并进本地
+        # 将云端新增或更新的结算/收盘/校准字段合并进本地（兼容旧版远端缺少新列的情形，默认补 None 且不覆盖本地非空值）
         for mk, rb in remote_by_key.items():
             del_ts = merged_del_map.get(mk, "")
             if del_ts and _parse_ts(rb.get("created_at")) <= del_ts:
                 continue
+
+            r_tier_raw = str(rb.get("execution_tier") or "").strip().upper()
+            r_tier = r_tier_raw if r_tier_raw in VALID_EXECUTION_TIERS else classify_execution_tier(str(rb.get("market") or ""))
 
             lb = local_by_key.get(mk)
             if lb is None:
@@ -478,9 +488,10 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
                     INSERT INTO bet_ledger (
                         match_key, created_at, kickoff_time, league_pool, competition,
                         home_team, away_team, market, selection_code, selection_label, line,
-                        model_prob, fair_odds, taken_odds, ev_at_placement, closing_odds,
-                        clv_pct, stake, status, pnl, final_score, ht_score, settled_at, notes
-                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                        raw_model_prob, market_fair_prob, model_prob, fair_odds, taken_odds,
+                        ev_at_placement, closing_odds, closing_fair_prob, clv_pct, stake,
+                        execution_tier, status, pnl, final_score, ht_score, settled_at, notes
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                     """,
                     (
                         mk,
@@ -494,13 +505,17 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
                         rb["selection_code"],
                         rb.get("selection_label") or rb["selection_code"],
                         rb.get("line"),
+                        rb.get("raw_model_prob"),
+                        rb.get("market_fair_prob"),
                         float(rb.get("model_prob") or 0.5),
                         float(rb.get("fair_odds") or rb["taken_odds"]),
                         float(rb["taken_odds"]),
                         float(rb.get("ev_at_placement") or 0.0),
                         rb.get("closing_odds"),
+                        rb.get("closing_fair_prob"),
                         rb.get("clv_pct"),
                         float(rb.get("stake") or 100.0),
+                        r_tier,
                         rb.get("status") or "PENDING",
                         rb.get("pnl"),
                         rb.get("final_score"),
@@ -511,7 +526,7 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
                 )
                 inserted += 1
             else:
-                # 若云端已结算而本地仍是 PENDING，或云端已有收盘赔率而本地缺失，更新本地
+                # 若云端已结算而本地仍是 PENDING，或云端已有去水收盘公平概率/校准埋点而本地缺失，更新本地（绝不用旧版 None 覆盖本地已有值）
                 l_status = str(lb.get("status") or "PENDING")
                 r_status = str(rb.get("status") or "PENDING")
                 new_status, new_pnl, new_fs, new_hs, new_sat = (
@@ -531,10 +546,35 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
                     changed = True
 
                 new_co = lb.get("closing_odds")
+                new_cfp = lb.get("closing_fair_prob")
                 new_clv = lb.get("clv_pct")
-                if new_co is None and rb.get("closing_odds") is not None:
-                    new_co = rb.get("closing_odds")
+                r_co = rb.get("closing_odds")
+                r_cfp = rb.get("closing_fair_prob")
+                if new_cfp is None and r_cfp is not None:
+                    if r_co is not None:
+                        new_co = r_co
+                    new_cfp = r_cfp
                     new_clv = rb.get("clv_pct")
+                    changed = True
+                elif new_co is None and r_co is not None:
+                    new_co = r_co
+                    new_cfp = r_cfp
+                    new_clv = rb.get("clv_pct")
+                    changed = True
+
+                new_raw_mp = lb.get("raw_model_prob")
+                if new_raw_mp is None and rb.get("raw_model_prob") is not None:
+                    new_raw_mp = rb.get("raw_model_prob")
+                    changed = True
+
+                new_mkt_fp = lb.get("market_fair_prob")
+                if new_mkt_fp is None and rb.get("market_fair_prob") is not None:
+                    new_mkt_fp = rb.get("market_fair_prob")
+                    changed = True
+
+                l_tier_raw = str(lb.get("execution_tier") or "").strip().upper()
+                new_tier = l_tier_raw if l_tier_raw in VALID_EXECUTION_TIERS else r_tier
+                if l_tier_raw not in VALID_EXECUTION_TIERS:
                     changed = True
 
                 if changed:
@@ -542,10 +582,25 @@ def pull_and_merge_from_cloud(db_path: str | Path, data_dir: str | Path) -> dict
                         """
                         UPDATE bet_ledger
                         SET status = ?, pnl = ?, final_score = ?, ht_score = ?,
-                            closing_odds = ?, clv_pct = ?, settled_at = ?
+                            closing_odds = ?, closing_fair_prob = ?, clv_pct = ?,
+                            raw_model_prob = ?, market_fair_prob = ?, execution_tier = ?,
+                            settled_at = ?
                         WHERE match_key = ?
                         """,
-                        (new_status, new_pnl, new_fs, new_hs, new_co, new_clv, new_sat, mk),
+                        (
+                            new_status,
+                            new_pnl,
+                            new_fs,
+                            new_hs,
+                            new_co,
+                            new_cfp,
+                            new_clv,
+                            new_raw_mp,
+                            new_mkt_fp,
+                            new_tier,
+                            new_sat,
+                            mk,
+                        ),
                     )
                     updated_local += 1
 

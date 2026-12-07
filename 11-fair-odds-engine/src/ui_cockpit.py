@@ -2222,6 +2222,18 @@ def inject_institutional_theme_css() -> None:
             font-size: 11.5px;
             color: #94a3b8;
             font-variant-numeric: tabular-nums;
+            gap: 4px;
+        }
+        .acc-roi-sub {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #94a3b8;
+            margin-top: 5px;
+            padding-top: 5px;
+            border-top: 1px dashed rgba(148, 163, 184, 0.14);
+            font-variant-numeric: tabular-nums;
         }
         .roi-pos { color: #34d399; font-weight: 700; }
         .roi-neg { color: #fb7185; font-weight: 700; }
@@ -2231,9 +2243,15 @@ def inject_institutional_theme_css() -> None:
     )
 
 
-def render_category_accuracy_wall(cat_stats: list[dict[str, Any]]) -> None:
-    """渲染全维度七大预测类别（胜平负/亚盘/让球/大小球/总进球/半全场/精确比分）可视化准确率卡片矩阵。"""
-    all_tracks = [
+def render_category_accuracy_wall(
+    cat_stats: list[dict[str, Any]],
+    execution_tier: str | None = None,
+) -> None:
+    """渲染全维度七大预测类别可视化准确率卡片矩阵（支持随 LIVE_CORE / SHADOW_LAB 双轨筛选联动收敛）。"""
+    from .backtest.bet_ledger import format_five_state_counts
+    from .pricing.risk_policy import TIER_LIVE_CORE, TIER_SHADOW_LAB, classify_execution_tier
+
+    base_tracks = [
         ("1x2", "胜平负", "🏆"),
         ("ah", "亚盘让球", "⚖️"),
         ("hhad", "让球胜平负", "🎯"),
@@ -2242,6 +2260,11 @@ def render_category_accuracy_wall(cat_stats: list[dict[str, Any]]) -> None:
         ("hafu", "半全场", "⏱️"),
         ("crs", "精确比分", "🎯"),
     ]
+    tier_norm = str(execution_tier or "").strip().upper()
+    if tier_norm in (TIER_LIVE_CORE, TIER_SHADOW_LAB):
+        all_tracks = [t for t in base_tracks if classify_execution_tier(t[0]) == tier_norm]
+    else:
+        all_tracks = base_tracks
     by_mkt = {str(s["market"]).lower(): s for s in cat_stats}
 
     cards_html: list[str] = []
@@ -2255,7 +2278,8 @@ def render_category_accuracy_wall(cat_stats: list[dict[str, Any]]) -> None:
                 f'<div class="acc-main-row"><span class="acc-big-num" style="color:#64748b">—</span>'
                 f'<span class="acc-edge-tag edge-wait">待录入</span></div>'
                 f'<div class="acc-bar-bg"><div class="acc-bar-fill" style="width:0%"></div></div>'
-                f'<div class="acc-foot"><span>可在大厅或看盘器一键加入</span><span>ROI —</span></div>'
+                f'<div class="acc-foot"><span>可在大厅或看盘器一键加入</span><span>0场</span></div>'
+                f'<div class="acc-roi-sub"><span>平注ROI —</span><span>动态ROI —</span></div>'
                 f"</div>"
             )
             continue
@@ -2263,8 +2287,10 @@ def render_category_accuracy_wall(cat_stats: list[dict[str, Any]]) -> None:
         hit_pct = st_item["hit_rate_pct"]
         exp_pct = st_item["expected_pct"]
         diff_pct = st_item["edge_vs_expected_pct"]
-        n_set = st_item["settled"]
-        n_pend = st_item["pending"]
+        n_set = int(st_item["settled"])
+        n_pend = int(st_item["pending"])
+        n_void = int(st_item.get("void", 0))
+        uniq_m = int(st_item.get("unique_matches", st_item["total"]))
 
         if hit_pct is None:
             big_txt = "待开奖"
@@ -2284,19 +2310,40 @@ def render_category_accuracy_wall(cat_stats: list[dict[str, Any]]) -> None:
                 bar_color = "linear-gradient(90deg, #d97706, #f59e0b)"
             bar_w = min(100.0, max(6.0, hit_pct))
 
-        roi_v = float(st_item["roi_pct"])
-        roi_cls = "roi-pos" if roi_v >= 0 else "roi-neg"
-        roi_txt = f"ROI {roi_v:+.1f}%" if n_set > 0 else "待结算"
-        wl_txt = f"{st_item['wins']:g}红·{st_item['pushes']}走·{st_item['losses']:g}黑"
+        full_w = int(st_item.get("full_wins", round(float(st_item["wins"]))))
+        half_w = int(st_item.get("half_wins", 0))
+        pushes = int(st_item.get("pushes", 0))
+        half_l = int(st_item.get("half_losses", 0))
+        full_l = int(st_item.get("full_losses", round(float(st_item["losses"]))))
+        wl_txt = format_five_state_counts(full_w, half_w, pushes, half_l, full_l, compact=True)
+
+        void_pill_part = f" | 作废 {n_void}" if n_void > 0 else ""
+        pnl_v = float(st_item.get("net_pnl", 0.0))
+        foot_right = f"{uniq_m}场 · {pnl_v:+.0f}" if n_set > 0 else f"{uniq_m}场 · 待结算"
+
+        if n_set > 0:
+            flat_v = float(st_item.get("flat_roi_pct", 0.0))
+            dyn_v = float(st_item.get("dynamic_roi_pct", st_item["roi_pct"]))
+            flat_cls = "roi-pos" if flat_v >= 0 else "roi-neg"
+            dyn_cls = "roi-pos" if dyn_v >= 0 else "roi-neg"
+            roi_sub_html = (
+                f'<div class="acc-roi-sub">'
+                f'<span>平注 <span class="{flat_cls}">{flat_v:+.1f}%</span></span>'
+                f'<span>动态 <span class="{dyn_cls}">{dyn_v:+.1f}%</span></span>'
+                f"</div>"
+            )
+        else:
+            roi_sub_html = '<div class="acc-roi-sub"><span>平注 待结算</span><span>动态 待结算</span></div>'
 
         cards_html.append(
             f'<div class="acc-card">'
             f'<div class="acc-top"><span class="acc-cat-name">{icon} {cn_name}</span>'
-            f'<span class="acc-cnt-pill">已结 {n_set} | 待开 {n_pend}</span></div>'
+            f'<span class="acc-cnt-pill">已结 {n_set} | 待开 {n_pend}{void_pill_part}</span></div>'
             f'<div class="acc-main-row"><span class="acc-big-num">{big_txt}</span>'
             f'<span class="acc-edge-tag {tag_cls}">{tag_txt}</span></div>'
             f'<div class="acc-bar-bg"><div class="acc-bar-fill" style="width:{bar_w:.1f}%;background:{bar_color}"></div></div>'
-            f'<div class="acc-foot"><span>{wl_txt}</span><span class="{roi_cls}">{roi_txt}</span></div>'
+            f'<div class="acc-foot"><span>{wl_txt}</span><span>{foot_right}</span></div>'
+            f"{roi_sub_html}"
             f"</div>"
         )
 

@@ -64,6 +64,7 @@ _RELOAD_ORDER = (
     "src.data.understat_xg",
     "src.data.overseas_scores",
     "src.models.lineup_adjuster",
+    "src.pricing.risk_policy",
     "src.backtest.cloud_sync",
     "src.backtest.bet_ledger",
     "src.pricing.htft",
@@ -99,7 +100,14 @@ with _IMPORT_LOCK:
     setattr(sys, "_fair_odds_src_sig", _cur_sig)
     _SRC_SIG_HASH = hash(_cur_sig)
 
-    from src.backtest.bet_ledger import BetLedgerStore, MARKET_DISPLAY_META, get_market_cn_name  # noqa: E402
+    from src.backtest.bet_ledger import (  # noqa: E402
+        BetLedgerStore,
+        MARKET_DISPLAY_META,
+        SETTLED_STATUSES,
+        format_five_state_counts,
+        get_market_cn_name,
+        normalize_bet_status,
+    )
     from src.backtest.cloud_sync import (  # noqa: E402
         format_github_sync_error,
         get_last_sync_error,
@@ -134,6 +142,13 @@ with _IMPORT_LOCK:
     )
     from src.pricing.betfair_exchange import parse_500_betfair_text  # noqa: E402
     from src.pricing.inplay_scenario import price_inplay_state, simulate_and_cluster_scripts  # noqa: E402
+    from src.pricing.risk_policy import (  # noqa: E402
+        EXECUTION_TIER_LABELS,
+        MAX_KELLY_FRACTION_CAP,
+        TIER_LIVE_CORE,
+        TIER_SHADOW_LAB,
+        classify_execution_tier,
+    )
     from src.ui_cockpit import (  # noqa: E402
         inject_institutional_theme_css,
         render_category_accuracy_wall,
@@ -317,7 +332,13 @@ with st.sidebar:
     devig_method = devig_choice or "shin"
 
     bankroll = st.number_input("参考总资金池", min_value=100.0, max_value=10000000.0, value=10000.0, step=1000.0)
-    kelly_frac = st.slider("分数凯利系数 (Fractional Kelly)", min_value=0.10, max_value=0.50, value=0.25, step=0.05)
+    kelly_frac = st.slider(
+        f"分数凯利系数 (Fractional Kelly，风控上限 {MAX_KELLY_FRACTION_CAP:.2f}x)",
+        min_value=0.05,
+        max_value=float(MAX_KELLY_FRACTION_CAP),
+        value=min(0.25, float(MAX_KELLY_FRACTION_CAP)),
+        step=0.05,
+    )
 
     bundle = service.ensure_league_ready(league_code)
     pooled_line = f"\n\n联合校准池样本：**{bundle['pooled_ml_samples']}** 场" if bundle.get("pooled_ml_samples") else ""
@@ -608,8 +629,15 @@ with tab_live:
             eff_1x2 = (pin_b.live_1x2 if (pin_b and pin_b.live_1x2) else fx.had_odds)
             eff_ah_ln = pin_b.live_ah_line if pin_b else None
             eff_ah_odds = pin_b.live_ah_odds if pin_b else None
-            eff_ou_ln = pin_b.live_ou_line if pin_b else None
-            eff_ou_odds = pin_b.live_ou_odds if pin_b else None
+            if pin_b and pin_b.live_ou_line is not None and pin_b.live_ou_odds:
+                eff_ou_ln = pin_b.live_ou_line
+                eff_ou_odds = pin_b.live_ou_odds
+            elif fx.ou25_implied_odds and len(fx.ou25_implied_odds) >= 2:
+                eff_ou_ln = 2.5
+                eff_ou_odds = (float(fx.ou25_implied_odds[0]), float(fx.ou25_implied_odds[1]))
+            else:
+                eff_ou_ln = None
+                eff_ou_odds = None
             fx_lineup = (
                 infer_lineup_from_intel_text(fx.leisu_intel, fx.home_team, fx.away_team)
                 if (auto_lineup_lobby and fx.leisu_intel)
@@ -625,6 +653,8 @@ with tab_live:
                 away_rank_tag=fx.away_rank,
                 hhad_line=fx.hhad_line if not pin_b else None,
                 hhad_odds=fx.hhad_odds if not pin_b else None,
+                hafu_odds=getattr(fx, "hafu_odds", None),
+                ttg_odds=getattr(fx, "ttg_odds", None),
                 kickoff_time=fx.kickoff_time,
                 open_1x2=eff_1x2,
                 live_1x2=eff_1x2,
@@ -640,7 +670,8 @@ with tab_live:
             )
             bo = out.best_opportunity or {}
             ev_val = float(bo.get("预期收益率 EV", -1.0)) if bo else -1.0
-            stake_val = float(bo.get("建议注额", 0.0)) if (bo and ev_val > 0) else 0.0
+            min_ev_bo = float(bo.get("动态EV门槛", 0.025)) if bo else 0.025
+            stake_val = float(bo.get("建议注额", 0.0)) if (bo and ev_val >= min_ev_bo) else 0.0
             top2 = " / ".join(f"{s['score']}({float(s['prob'])*100:.1f}%)" for s in out.top5_scores[:2])
 
             if pin_b and pin_b.live_1x2:
@@ -653,16 +684,18 @@ with tab_live:
             else:
                 mkt_str = "待开盘 / 仅参考公平赔率"
 
-            has_mkt = bool(eff_1x2 or fx.hhad_odds or eff_ah_odds)
+            has_mkt = bool(eff_1x2 or fx.hhad_odds or eff_ah_odds or eff_ou_odds)
             if not has_mkt:
                 rec_dir = "参考公平欧赔/亚盘"
             elif out.low_sample_warning:
                 rec_dir = "样本少·观望"
             elif ev_val > 0.45:
                 rec_dir = "分歧过大·核查轮换"
-            elif ev_val > 0 and stake_val > 0:
+            elif ev_val >= min_ev_bo and stake_val > 0:
                 rec_dir = f"{bo.get('玩法', '')[:2]}·{bo.get('方向', '-')}"
                 pos_ev_marquee.append(f"[{fx.competition}] {fx.home_team} vs {fx.away_team} → {rec_dir} (EV {ev_val*100:+.1f}%)")
+            elif ev_val > 0:
+                rec_dir = f"观望(<门槛{min_ev_bo*100:.1f}%)"
             else:
                 rec_dir = "观望(无正EV)"
 
@@ -674,6 +707,7 @@ with tab_live:
                         league_pool=fx.pool_code,
                         competition=fx.competition,
                         include_multi_categories=False,
+                        bankroll=float(bankroll),
                     )
                 )
                 ledger_full_pack_candidates.extend(
@@ -683,6 +717,7 @@ with tab_live:
                         league_pool=fx.pool_code,
                         competition=fx.competition,
                         include_multi_categories=True,
+                        bankroll=float(bankroll),
                     )
                 )
 
@@ -760,27 +795,41 @@ with tab_live:
                 )
             with sel_c3:
                 if st.button(
-                    f":material/bookmark_add: 记入全部正EV买点 ({len(ledger_batch_candidates)}项)",
+                    f":material/bookmark_add: 记入达标主盘买点 ({len(ledger_batch_candidates)}项)",
                     width="stretch",
                     disabled=(len(ledger_batch_candidates) == 0),
                     key="tab1_batch_ev_btn",
                 ):
                     with BetLedgerStore(service.db_path, cloud_sync=True) as ldg_store:
-                        n_added = ldg_store.record_many_bets(ledger_batch_candidates)
-                    st.success(f"已将全部未开球正 EV 买点（共 {n_added} 项，不限单场第1名）锁存入『实盘账本与 CLV 审计』！")
+                        res_ev = ldg_store.record_signals_with_risk_lock(
+                            ledger_batch_candidates, bankroll=float(bankroll)
+                        )
+                    n_added = len(res_ev.accepted_picks)
+                    if n_added > 0:
+                        st.success(f"已通过同场三组去重与 3% 敞口风控锁存入 **{n_added}** 项达标买点（保护已有待开单不篡改）！")
+                    else:
+                        st.info("当前候选对应的比赛分组已在账本锁定或敞口已满，本次未新增注单。")
             with sel_c4:
                 if st.button(
-                    f":material/auto_awesome: 一键记入全维度高信包 ({len(ledger_full_pack_candidates)}项)",
+                    f":material/auto_awesome: 一键记入全维度风控包 ({len(ledger_full_pack_candidates)}项)",
                     type="primary",
                     width="stretch",
                     disabled=(len(ledger_full_pack_candidates) == 0),
                     key="tab1_batch_full_btn",
                 ):
                     with BetLedgerStore(service.db_path, cloud_sync=True) as ldg_store:
-                        n_full = ldg_store.record_many_bets(ledger_full_pack_candidates)
-                    st.success(
-                        f"已将今日未开球场次共 {n_full} 项全维度高信心预测（含胜平负/亚盘/大小球/总进球/半全场/波胆）批量收入账本！赛后同步即可统计分类准确率。"
-                    )
+                        res_full = ldg_store.record_signals_with_risk_lock(
+                            ledger_full_pack_candidates, bankroll=float(bankroll)
+                        )
+                    n_full = len(res_full.accepted_picks)
+                    if n_full > 0:
+                        st.success(
+                            f"已将今日未开球场次共 **{n_full}** 项达标信号（自动归入实盘核心 LIVE_CORE / 纸面实验室 SHADOW_LAB）收入账本！"
+                        )
+                    else:
+                        st.info("当前候选对应的比赛相关性分组已在账本锁定或单场 3% 敞口已满，本次未新增注单。")
+            if filtered_fixtures and not ledger_full_pack_candidates:
+                st.caption("提示：当前筛选场次暂无通过动态 EV 门槛的达标买点（亚盘/欧赔 ≥2.5%，大小/让球 ≥4.0%，高赔衍生 ≥max(8%, 0.5×抽水)）。")
 
             if st.session_state.get("_sent_tab2_notice"):
                 st.success(str(st.session_state.pop("_sent_tab2_notice")))
@@ -805,14 +854,27 @@ with tab_live:
                     hhad_line=fx_sel.hhad_line if not pin_sel_drill else None,
                     hhad_odds=fx_sel.hhad_odds if not pin_sel_drill else None,
                     hafu_odds=getattr(fx_sel, "hafu_odds", None),
+                    ttg_odds=getattr(fx_sel, "ttg_odds", None),
                     kickoff_time=fx_sel.kickoff_time,
                     open_1x2=drill_1x2,
                     live_1x2=drill_1x2,
                     open_ah_line=pin_sel_drill.live_ah_line if pin_sel_drill else None,
                     live_ah_line=pin_sel_drill.live_ah_line if pin_sel_drill else None,
                     live_ah_odds=pin_sel_drill.live_ah_odds if pin_sel_drill else None,
-                    live_ou_line=pin_sel_drill.live_ou_line if pin_sel_drill else None,
-                    live_ou_odds=pin_sel_drill.live_ou_odds if pin_sel_drill else None,
+                    live_ou_line=(
+                        pin_sel_drill.live_ou_line
+                        if (pin_sel_drill and pin_sel_drill.live_ou_line is not None and pin_sel_drill.live_ou_odds)
+                        else (2.5 if (fx_sel.ou25_implied_odds and len(fx_sel.ou25_implied_odds) >= 2) else None)
+                    ),
+                    live_ou_odds=(
+                        pin_sel_drill.live_ou_odds
+                        if (pin_sel_drill and pin_sel_drill.live_ou_line is not None and pin_sel_drill.live_ou_odds)
+                        else (
+                            (float(fx_sel.ou25_implied_odds[0]), float(fx_sel.ou25_implied_odds[1]))
+                            if (fx_sel.ou25_implied_odds and len(fx_sel.ou25_implied_odds) >= 2)
+                            else None
+                        )
+                    ),
                     devig_method=devig_method,  # type: ignore[arg-type]
                     kelly_fraction=kelly_frac,
                     bankroll=bankroll,
@@ -865,42 +927,66 @@ with tab_live:
                                     league_pool=fx_sel.pool_code,
                                     competition=fx_sel.competition,
                                     include_multi_categories=True,
+                                    bankroll=float(bankroll),
                                 )
                                 if t1_conf_picks:
                                     if st.button(
-                                        f":material/auto_awesome: 一键记入本场全部高信预测（共 {len(t1_conf_picks)} 项：含半全场/进球/波胆）",
+                                        f":material/auto_awesome: 一键记入本场达标风控包（共 {len(t1_conf_picks)} 项：三组去重 ≤3%敞口）",
                                         type="primary",
                                         width="stretch",
                                         key="tab1_rec_multi_btn",
                                     ):
                                         with BetLedgerStore(service.db_path, cloud_sync=True) as ldg_s1m:
-                                            ldg_s1m.record_many_bets(t1_conf_picks)
-                                        st.success(f"已将本场 {len(t1_conf_picks)} 项高信心预测全部记入账本！")
+                                            res_s1m = ldg_s1m.record_signals_with_risk_lock(
+                                                t1_conf_picks, bankroll=float(bankroll)
+                                            )
+                                        if res_s1m.accepted_picks:
+                                            st.success(f"已将本场 **{len(res_s1m.accepted_picks)}** 项达标信号通过风控锁记入账本！")
+                                        else:
+                                            st.info("本场相关分组或 3% 敞口已在账本中存在待开锁定单，未重复入账。")
+                                else:
+                                    st.caption("本场暂无达标买点（所有候选均未超过对应盘口抽水档位的动态 EV 门槛）。")
                                 if fx_out.best_opportunity:
                                     b_op1 = fx_out.best_opportunity
-                                    if st.button(
-                                        f":material/add_task: 将『{b_op1['玩法']} · {b_op1['方向']} @ {b_op1['当前市场赔率']}』记入实盘账本",
-                                        width="stretch",
-                                        key="tab1_rec_single_btn",
-                                    ):
-                                        with BetLedgerStore(service.db_path, cloud_sync=True) as ldg_s1:
-                                            ldg_s1.record_bet(
-                                                kickoff_time=fx_sel.kickoff_time,
-                                                league_pool=fx_sel.pool_code,
-                                                competition=fx_sel.competition,
-                                                home_team=fx_sel.home_team,
-                                                away_team=fx_sel.away_team,
-                                                market=str(b_op1["市场"]),
-                                                selection_code=str(b_op1["选项代码"]),
-                                                selection_label=str(b_op1["方向"]),
-                                                line=b_op1["盘口线"],
-                                                model_prob=float(b_op1["模型概率"]),
-                                                fair_odds=float(b_op1["模型公平赔率"]),
-                                                taken_odds=float(b_op1["当前市场赔率"]),
-                                                stake=float(b_op1["建议注额"]) if float(b_op1["建议注额"]) > 0 else 100.0,
-                                                notes="大厅单场拆解手动记账",
-                                            )
-                                        st.success("已成功锁存入『实盘账本与 CLV 审计』页签！")
+                                    b_ev1 = float(b_op1.get("预期收益率 EV", 0.0))
+                                    b_min1 = float(b_op1.get("动态EV门槛", 0.025))
+                                    if b_ev1 >= b_min1 and float(b_op1.get("建议注额", 0.0)) > 0:
+                                        if st.button(
+                                            f":material/add_task: 将头号达标信号『{b_op1['玩法']} · {b_op1['方向']} @ {b_op1['当前市场赔率']}』记入账本",
+                                            width="stretch",
+                                            key="tab1_rec_single_btn",
+                                        ):
+                                            with BetLedgerStore(service.db_path, cloud_sync=True) as ldg_s1:
+                                                res_s1 = ldg_s1.record_signals_with_risk_lock(
+                                                    [
+                                                        {
+                                                            "kickoff_time": fx_sel.kickoff_time,
+                                                            "league_pool": fx_sel.pool_code,
+                                                            "competition": fx_sel.competition,
+                                                            "home_team": fx_sel.home_team,
+                                                            "away_team": fx_sel.away_team,
+                                                            "market": str(b_op1["市场"]),
+                                                            "selection_code": str(b_op1["选项代码"]),
+                                                            "selection_label": str(b_op1["方向"]),
+                                                            "line": b_op1["盘口线"],
+                                                            "raw_model_prob": float(b_op1.get("原始模型概率", b_op1["模型概率"])),
+                                                            "market_fair_prob": float(b_op1["庄家去水概率"]) if b_op1.get("庄家去水概率") is not None else None,
+                                                            "model_prob": float(b_op1["模型概率"]),
+                                                            "fair_odds": float(b_op1["模型公平赔率"]),
+                                                            "taken_odds": float(b_op1["当前市场赔率"]),
+                                                            "ev_at_placement": b_ev1,
+                                                            "min_ev_required": b_min1,
+                                                            "execution_tier": str(b_op1.get("执行分层") or classify_execution_tier(str(b_op1["市场"]))),
+                                                            "stake": float(b_op1["建议注额"]),
+                                                            "notes": "大厅单场拆解风控记账",
+                                                        }
+                                                    ],
+                                                    bankroll=float(bankroll),
+                                                )
+                                            if res_s1.accepted_picks:
+                                                st.success("已通过风控锁存入『实盘账本与 CLV 审计』页签！")
+                                            else:
+                                                st.info("该场同组已在账本存在待开锁定单或单场 3% 敞口已满，未重复覆写已有注单。")
                             else:
                                 st.caption("当前场次暂无实时盘口，请参考右侧公平亚盘梯队或送入 Tab 2 粘贴赔率。")
                         with rt1:
@@ -1259,6 +1345,7 @@ with tab_single:
         home_rank_tag=team_rank_lookup.get(home_team),
         away_rank_tag=team_rank_lookup.get(away_team),
         hafu_odds=getattr(matched_today_fx, "hafu_odds", None) if matched_today_fx else None,
+        ttg_odds=getattr(matched_today_fx, "ttg_odds", None) if matched_today_fx else None,
         open_1x2=(oh_open, od_open, oa_open) if enable_1x2 else None,
         live_1x2=(oh_live, od_live, oa_live) if enable_1x2 else None,
         open_ah_line=open_ah_ln if enable_ah else None,
@@ -1372,22 +1459,25 @@ with tab_single:
                     league_pool=league_code,
                     competition=str(comp_tag_t2),
                     include_multi_categories=True,
+                    bankroll=float(bankroll),
                 )
                 if tab2_conf_picks:
                     with st.container(border=True):
-                        st.markdown(f"**✨ 本场模型高信心多维模拟预测包（共筛出 `{len(tab2_conf_picks)}` 项有把握买点，不限排第1名）**")
+                        st.markdown(f"**✨ 本场通过动态 EV 门槛与三组去重的风控信号包（共 `{len(tab2_conf_picks)}` 项，单场总敞口 ≤3%）**")
                         conf_map = {
-                            f"{get_market_cn_name(p['market'])} · {p['selection_label']} @ {p['taken_odds']:.2f} (概率 {p['model_prob']*100:.1f}%)": p
+                            f"[{EXECUTION_TIER_LABELS.get(p.get('execution_tier', ''), p.get('execution_tier', ''))}] "
+                            f"{get_market_cn_name(p['market'])} · {p['selection_label']} @ {p['taken_odds']:.2f} "
+                            f"(EV {p['ev_at_placement']*100:+.1f}% | 建议 {p['stake']:.0f})": p
                             for p in tab2_conf_picks
                         }
                         picked_conf_keys = st.multiselect(
-                            "可自由增删要一并记入账本统计准确率的预测项",
+                            "可自由增删要一并记入账本的达标买点",
                             options=list(conf_map.keys()),
                             default=list(conf_map.keys()),
                             key=f"tab2_multi_conf_{league_code}_{home_team}_{away_team}",
                         )
                         if st.button(
-                            f":material/auto_awesome: 一键将所选 {len(picked_conf_keys)} 项高信心预测全部收入账本",
+                            f":material/auto_awesome: 一键将所选 {len(picked_conf_keys)} 项风控信号收入账本",
                             type="primary",
                             width="stretch",
                             disabled=(len(picked_conf_keys) == 0),
@@ -1395,12 +1485,19 @@ with tab_single:
                         ):
                             chosen_pack = [conf_map[k] for k in picked_conf_keys]
                             with BetLedgerStore(service.db_path, cloud_sync=True) as ldg_t2m:
-                                ldg_t2m.record_many_bets(chosen_pack)
+                                res_t2m = ldg_t2m.record_signals_with_risk_lock(
+                                    chosen_pack, bankroll=float(bankroll)
+                                )
                             _rec_err_m = get_last_sync_error(service.data_dir)
-                            if resolve_cloud_sync_config(service.data_dir).is_enabled and _rec_err_m:
-                                st.warning(f"已记入当前容器共 {len(chosen_pack)} 项，但云端 Gist 备份失败（{_rec_err_m}）！")
+                            n_acc_t2 = len(res_t2m.accepted_picks)
+                            if n_acc_t2 == 0:
+                                st.info("所选买点所属相关性分组或本场 3% 敞口已在账本中锁定，未修改已有待开注单。")
+                            elif resolve_cloud_sync_config(service.data_dir).is_enabled and _rec_err_m:
+                                st.warning(f"已记入当前容器共 {n_acc_t2} 项，但云端 Gist 备份失败（{_rec_err_m}）！")
                             else:
-                                st.success(f"已将本场 {len(chosen_pack)} 项多维预测全部锁存入『实盘账本与 CLV 审计』！完场后自动分类统计准确率。")
+                                st.success(f"已将本场 **{n_acc_t2}** 项达标信号锁存入『实盘账本与 CLV 审计』！")
+                else:
+                    st.caption("当前盘口下暂无达标买点（所有候选均未超过对应盘口抽水档位的动态 EV 门槛，建议空仓观望）。")
 
                 rec_c1, rec_c2, rec_c3 = st.columns([1.5, 0.8, 1.0], vertical_alignment="bottom")
                 opp_labels_map = {
@@ -1409,7 +1506,7 @@ with tab_single:
                 }
                 with rec_c1:
                     chosen_opp_lbl = st.selectbox(
-                        "或单独选择某一项盘口买点记入账本",
+                        "或单独选择某一项盘口买点手动记入账本",
                         options=list(opp_labels_map.keys()),
                         key="tab2_ledger_opp_sel",
                     )
@@ -1443,7 +1540,10 @@ with tab_single:
                                 fair_odds=float(sel_op_obj["模型公平赔率"]),
                                 taken_odds=float(sel_op_obj["当前市场赔率"]),
                                 stake=float(custom_stake_t2),
-                                notes="单场看盘器锁存" + (" (含阵容修正)" if tab2_lineup_inp.is_active else ""),
+                                raw_model_prob=float(sel_op_obj.get("原始模型概率", sel_op_obj["模型概率"])),
+                                market_fair_prob=float(sel_op_obj["庄家去水概率"]) if sel_op_obj.get("庄家去水概率") is not None else None,
+                                execution_tier=str(sel_op_obj.get("执行分层") or classify_execution_tier(str(sel_op_obj["市场"]))),
+                                notes="单场看盘器手动锁存" + (" (含阵容修正)" if tab2_lineup_inp.is_active else ""),
                             )
                         _rec_err = get_last_sync_error(service.data_dir)
                         if resolve_cloud_sync_config(service.data_dir).is_enabled and _rec_err:
@@ -1750,8 +1850,8 @@ with tab_inplay:
 with tab_ledger:
     st.subheader("实盘/关注单自动账本 · 次日红黑自动批改与收盘线价值 (CLV) 审计台")
     st.caption(
-        "机构衡量模型真伪的唯一黄金标准是长期 **CLV% (Closing Line Value，入手赔率跑赢平博临场收盘赔率的幅度)**："
-        "支持一键自动扫描完场库结算 `1X2 / 亚盘0.25拆单半赢半输 / 大小球 / 让球 / 半全场`，自动生成净值曲线与分赛事归因。"
+        "机构衡量模型真伪的黄金标准是长期 **去水公平 CLV% (`下单赔率 × Shin去水收盘公平概率 - 1`)**："
+        "支持一键自动扫描完场库结算 `1X2 / 亚盘0.25拆单半赢半输 / 大小球 / 让球 / 半全场`，严格隔离去水与单边未去水样本，并拆分平注/动态注码双 ROI。"
     )
 
     act_c1, act_c2, act_c3 = st.columns([1.3, 1.1, 1.0])
@@ -1802,16 +1902,16 @@ with tab_ledger:
         )
 
     with BetLedgerStore(service.db_path, cloud_sync=True) as ledger_ui:
-        # 打开账本页时先做一次零网络的毫秒级本地完场库+同场兄弟单自动扫描批改
+        # 打开账本页时先做一次零网络的毫秒级本地完场库+同场兄弟单自动扫描批改及历史去水 CLV 幂等回填
         ledger_ui.auto_settle_pending_bets()
-        ldg_summary = ledger_ui.get_summary()
-        ldg_df = ledger_ui.list_dataframe()
+        ledger_ui.backfill_historical_fair_clv()
+        ldg_df_all = ledger_ui.list_dataframe()
 
         with act_c2:
-            if not ldg_df.empty:
+            if not ldg_df_all.empty:
                 st.download_button(
                     ":material/download: 导出完整实盘审计账本 CSV",
-                    data=ldg_df.to_csv(index=False).encode("utf-8-sig"),
+                    data=ldg_df_all.to_csv(index=False).encode("utf-8-sig"),
                     file_name="fair_odds_bet_ledger.csv",
                     mime="text/csv",
                     width="stretch",
@@ -1819,17 +1919,54 @@ with tab_ledger:
         with act_c3:
             st.caption("提示：点击左侧边栏红色『实时同步刚完场比分』按钮时，也会全自动触发账本批改！")
 
-        s1, s2, s3, s4, s5 = st.columns(5)
+        # 双轨分层视图切换器（全部 / 仅实盘核心 LIVE_CORE / 仅纸面实验室 SHADOW_LAB）
+        if ldg_df_all.empty:
+            n_all_t = n_core_t = n_lab_t = 0
+        else:
+            prepared_all = ledger_ui._prepare_and_filter_df(ldg_df_all, execution_tier=None)
+            n_all_t = len(prepared_all)
+            n_core_t = int((prepared_all["_norm_tier"] == TIER_LIVE_CORE).sum())
+            n_lab_t = int((prepared_all["_norm_tier"] == TIER_SHADOW_LAB).sum())
+
+        tier_labels_map = {
+            "ALL": f"📊 全部总览 ({n_all_t})",
+            TIER_LIVE_CORE: f"🛡️ 仅实盘核心 LIVE_CORE · 亚盘/欧赔 ({n_core_t})",
+            TIER_SHADOW_LAB: f"🧪 仅纸面实验室 SHADOW_LAB · 进球/让球/高赔 ({n_lab_t})",
+        }
+        chosen_tier_view = (
+            st.segmented_control(
+                "选择账本评估轨道（隔离实验室高方差玩法，保护核心实盘净值曲线）",
+                options=["ALL", TIER_LIVE_CORE, TIER_SHADOW_LAB],
+                default="ALL",
+                format_func=lambda k: tier_labels_map.get(k, k),
+                key="tab_ledger_tier_switcher",
+            )
+            or "ALL"
+        )
+        active_tier_arg = None if chosen_tier_view == "ALL" else chosen_tier_view
+
+        ldg_summary = ledger_ui.get_summary(execution_tier=active_tier_arg)
+        ldg_df = ledger_ui._prepare_and_filter_df(ldg_df_all, execution_tier=active_tier_arg) if not ldg_df_all.empty else ldg_df_all
+
+        s1, s2, s3, s4, s5, s6 = st.columns([1.12, 1.28, 0.96, 1.05, 1.05, 1.18])
+        void_tail = f" | 作废 {ldg_summary.void_bets}" if ldg_summary.void_bets > 0 else ""
         s1.metric(
-            "账本总注单 / 待开奖",
-            f"{ldg_summary.total_bets} 单",
-            f"已结 {ldg_summary.settled_bets} | 待开 {ldg_summary.pending_bets}",
+            "总注单 / 独立覆盖场次",
+            f"{ldg_summary.total_bets}单 · {ldg_summary.unique_matches_total}场",
+            f"已结 {ldg_summary.settled_bets}({ldg_summary.unique_matches_settled}场) | 待开 {ldg_summary.pending_bets}{void_tail}",
             border=True,
         )
         s2.metric(
-            "实盘净命中率",
+            "实盘净命中率 (拆半等效)",
             f"{ldg_summary.hit_rate_pct:.1f}%",
-            f"{ldg_summary.win_count:g}红 · {ldg_summary.push_count}走 · {ldg_summary.loss_count:g}黑",
+            format_five_state_counts(
+                ldg_summary.full_win_count,
+                ldg_summary.half_win_count,
+                ldg_summary.push_count,
+                ldg_summary.half_loss_count,
+                ldg_summary.full_loss_count,
+                compact=False,
+            ),
             border=True,
         )
         s3.metric(
@@ -1839,27 +1976,48 @@ with tab_ledger:
             border=True,
         )
         s4.metric(
-            "实盘收益率 (ROI / Yield)",
-            f"{ldg_summary.roi_pct:+.2f}%",
-            f"下单平均预期 EV {ldg_summary.avg_ev_pct:+.2f}%",
+            "等额平注 ROI (1单位)",
+            f"{ldg_summary.flat_roi_pct:+.2f}%",
+            f"平注净赢 {ldg_summary.flat_net_units:+.2f}u | 预期EV {ldg_summary.avg_ev_pct:+.1f}%",
             border=True,
         )
+        stake_alpha = ldg_summary.dynamic_roi_pct - ldg_summary.flat_roi_pct
         s5.metric(
-            "平均跑赢收盘线 (CLV%)",
-            f"{ldg_summary.avg_clv_pct:+.2f}%",
-            f"正 CLV 率 {ldg_summary.positive_clv_rate_pct:.0f}% ({ldg_summary.clv_tracked_count}单)",
+            "当前动态注码 ROI",
+            f"{ldg_summary.dynamic_roi_pct:+.2f}%",
+            f"注码分布增益 {stake_alpha:+.2f}%",
+            border=True,
+        )
+        if ldg_summary.clv_tracked_count > 0:
+            clv_main_val = f"{ldg_summary.avg_clv_pct:+.2f}%"
+            raw_note = f" · 另{ldg_summary.raw_clv_only_count}单未去水" if ldg_summary.raw_clv_only_count > 0 else ""
+            clv_sub_val = f"正CLV {ldg_summary.positive_clv_rate_pct:.0f}% (已去水 {ldg_summary.clv_tracked_count} 单){raw_note}"
+        else:
+            clv_main_val = "—"
+            clv_sub_val = (
+                f"已去水 0 单 (另 {ldg_summary.raw_clv_only_count} 单未去水)"
+                if ldg_summary.raw_clv_only_count > 0
+                else "已去水 0 单"
+            )
+        s6.metric(
+            "平均跑赢收盘线 (去水CLV%)",
+            clv_main_val,
+            clv_sub_val,
             border=True,
         )
 
-        cat_stats = ledger_ui.get_category_accuracy_stats()
-        render_category_accuracy_wall(cat_stats)
+        cat_stats = ledger_ui.get_category_accuracy_stats(execution_tier=active_tier_arg)
+        render_category_accuracy_wall(cat_stats, execution_tier=active_tier_arg)
 
         if ldg_df.empty:
-            st.info(
-                "当前实盘账本暂无记录。你可以在『Tab 1 今日实时大厅』点击 **一键记入全维度高信包**，或在『Tab 2 单场看盘器』收入本场高信心预测包！"
-            )
+            if ldg_df_all.empty:
+                st.info(
+                    "当前实盘账本暂无记录。你可以在『Tab 1 今日实时大厅』点击 **一键记入全维度风控包**，或在『Tab 2 单场看盘器』收入本场达标风控信号！"
+                )
+            else:
+                st.info(f"当前所选轨道『{tier_labels_map.get(chosen_tier_view, chosen_tier_view)}』下暂无注单记录，可切换上方轨道查看。")
         else:
-            settled_chrono = ldg_df[ldg_df["status"].isin(["WIN", "HALF_WIN", "PUSH", "HALF_LOSS", "LOSS"])].sort_values(
+            settled_chrono = ldg_df[ldg_df["status"].map(normalize_bet_status).isin(SETTLED_STATUSES)].sort_values(
                 by=["kickoff_time", "bet_id"], ascending=[True, True]
             )
             if not settled_chrono.empty:
@@ -1962,10 +2120,30 @@ with tab_ledger:
                 "LOSS": "❌ 全输",
                 "VOID": "➖ 作废",
             }
+            def _format_detail_clv_cell(r: pd.Series) -> str:
+                if pd.notna(r.get("closing_fair_prob")):
+                    v_fair = (float(r["taken_odds"]) * float(r["closing_fair_prob"]) - 1.0) * 100.0
+                    return f"{v_fair:+.2f}%"
+                if pd.notna(r.get("closing_odds")) and float(r["closing_odds"]) > 1.0:
+                    raw_v = (
+                        float(r["clv_pct"])
+                        if pd.notna(r.get("clv_pct"))
+                        else (float(r["taken_odds"]) / float(r["closing_odds"]) - 1.0) * 100.0
+                    )
+                    return f"{raw_v:+.2f}% (未去水参考)"
+                return "-"
+
             disp_ldg = pd.DataFrame(
                 {
                     "单号": filtered_ldg_df["bet_id"],
-                    "状态": filtered_ldg_df["status"].map(lambda s: status_badge.get(str(s), str(s))),
+                    "分层轨道": filtered_ldg_df.apply(
+                        lambda r: EXECUTION_TIER_LABELS.get(
+                            str(r.get("execution_tier") or classify_execution_tier(str(r.get("market") or ""))).upper(),
+                            "🧪 纸面实验室",
+                        ),
+                        axis=1,
+                    ),
+                    "状态": filtered_ldg_df["status"].map(lambda s: status_badge.get(normalize_bet_status(s), str(s))),
                     "开球时间": filtered_ldg_df["kickoff_time"].str.slice(5, 16).str.replace("T", " "),
                     "赛事": filtered_ldg_df["competition"],
                     "对阵": filtered_ldg_df["home_team"] + " vs " + filtered_ldg_df["away_team"],
@@ -1979,12 +2157,27 @@ with tab_ledger:
                         lambda m: f"{MARKET_DISPLAY_META.get(str(m).lower(), (str(m).upper(), '📊'))[1]} {get_market_cn_name(str(m))}"
                     ),
                     "买点方向": filtered_ldg_df["selection_label"],
-                    "模型概率": (filtered_ldg_df["model_prob"] * 100.0).map("{:.1f}%".format),
+                    "原始模型概率": (
+                        filtered_ldg_df["raw_model_prob"].map(lambda v: f"{float(v) * 100.0:.1f}%" if pd.notna(v) else "-")
+                        if "raw_model_prob" in filtered_ldg_df.columns
+                        else "-"
+                    ),
+                    "市场去水概率": (
+                        filtered_ldg_df["market_fair_prob"].map(lambda v: f"{float(v) * 100.0:.1f}%" if pd.notna(v) else "-")
+                        if "market_fair_prob" in filtered_ldg_df.columns
+                        else "-"
+                    ),
+                    "决策概率": (filtered_ldg_df["model_prob"] * 100.0).map("{:.1f}%".format),
                     "模型公平赔率": filtered_ldg_df["fair_odds"].map("{:.2f}".format),
                     "入手赔率": filtered_ldg_df["taken_odds"].map("{:.2f}".format),
                     "下单EV": (filtered_ldg_df["ev_at_placement"] * 100.0).map("{:+.1f}%".format),
                     "临场收盘赔率": filtered_ldg_df["closing_odds"].map(lambda v: f"{v:.2f}" if pd.notna(v) else "-"),
-                    "CLV%": filtered_ldg_df["clv_pct"].map(lambda v: f"{v:+.2f}%" if pd.notna(v) else "-"),
+                    "收盘公平概率": (
+                        filtered_ldg_df["closing_fair_prob"].map(lambda v: f"{float(v) * 100.0:.1f}%" if pd.notna(v) else "-")
+                        if "closing_fair_prob" in filtered_ldg_df.columns
+                        else "-"
+                    ),
+                    "CLV%": filtered_ldg_df.apply(_format_detail_clv_cell, axis=1),
                     "注额": filtered_ldg_df["stake"].map("{:.0f}".format),
                     "净盈亏": filtered_ldg_df["pnl"].map(lambda v: f"{v:+.1f}" if pd.notna(v) else "-"),
                     "备注": filtered_ldg_df["notes"].fillna(""),
@@ -2019,12 +2212,30 @@ with tab_ledger:
                         else:
                             st.warning("半全场注单请勾选左侧『同时录半场比分』后再点击结算！")
 
-                m_c2, m_c3, m_c4 = st.columns([1.2, 1.0, 1.0], vertical_alignment="bottom")
+                m_c1, m_c2, m_c3, m_c4 = st.columns([0.95, 1.35, 1.0, 0.9], vertical_alignment="bottom")
+                with m_c1:
+                    man_close = st.number_input("所选方向收盘赔率", min_value=1.01, value=1.90, step=0.02, format="%.2f", key="ldg_man_close")
                 with m_c2:
-                    man_close = st.number_input("临场收盘十进制赔率", min_value=1.01, value=1.90, step=0.02, format="%.2f", key="ldg_man_close")
+                    man_opp_raw = st.text_input(
+                        "其余方向收盘赔率（选填用于Shin去水，留空记为未去水参考）",
+                        value="",
+                        placeholder="如双向填 1.96；1X2填 3.60,4.20",
+                        key="ldg_man_close_opps",
+                    )
                 with m_c3:
                     if st.button("更新该单收盘赔率与 CLV%", width="stretch"):
-                        ledger_ui.update_closing_odds(sel_bid, float(man_close))
+                        opp_vals: list[float] = []
+                        if man_opp_raw.strip():
+                            for tok in man_opp_raw.replace("，", ",").replace("/", ",").split(","):
+                                tok_s = tok.strip()
+                                if tok_s:
+                                    try:
+                                        v_opp = float(tok_s)
+                                        if v_opp > 1.0:
+                                            opp_vals.append(v_opp)
+                                    except ValueError:
+                                        pass
+                        ledger_ui.update_closing_odds(sel_bid, float(man_close), opponent_odds=opp_vals or None)
                         st.rerun()
                 with m_c4:
                     if st.button(":material/delete: 删除该笔注单", width="stretch"):

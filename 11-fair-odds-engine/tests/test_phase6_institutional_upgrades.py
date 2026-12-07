@@ -238,8 +238,12 @@ def test_bet_ledger_five_state_settlement_and_clv_audit(tmp_path: Path) -> None:
         assert summary.settled_bets == 1
         assert summary.win_count == 1.0
         assert summary.net_pnl == 196.0
-        # taken 1.98 vs closing 1.80 -> CLV = +10.0%
-        assert summary.avg_clv_pct == 10.0
+        # taken 1.98 vs closing Pinnacle (1.80, 3.80, 4.60) -> Shin 去水公平概率 0.53963 -> CLV = +6.85%
+        from src.pricing.devig import devig_1x2
+
+        exp_fair_h = devig_1x2(1.80, 3.80, 4.60, method="shin")[0]
+        assert summary.clv_tracked_count == 1
+        assert summary.avg_clv_pct == round((1.98 * exp_fair_h - 1.0) * 100.0, 2)
 
         # 3. 验证手动录比分结算（东京FC vs 川崎前锋 主-0.75 @ 1.88, 完场 1:0 -> HALF_WIN 赢半 +110.0）
         b2 = ldg.record_bet(

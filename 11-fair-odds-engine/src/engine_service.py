@@ -12,7 +12,7 @@ r"""纯本地生产级公平赔率精算推理服务（对标职业机构双窗�
 
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import json
 from pathlib import Path
@@ -21,7 +21,7 @@ from typing import Any, Literal
 import numpy as np
 import pandas as pd
 
-from .backtest.bet_ledger import BetLedgerStore
+from .backtest.bet_ledger import BetLedgerStore, _extract_fixture_uid_from_row
 from .data.football_data_uk import EXTRA_NEW_LEAGUES, FootballDataUKLoader, canonical_team_name
 from .data.leisu_guide import (
     _teams_overlap,
@@ -76,6 +76,21 @@ from .pricing.kelly import (
     expected_value_1x2,
     fractional_kelly_binary,
     fractional_kelly_breakdown,
+)
+from .pricing.risk_policy import (
+    DEFAULT_REFERENCE_BANKROLL,
+    EV_ANOMALY_UPPER_CAP,
+    GOALS_BLEND_MODEL_WEIGHT,
+    RiskControlResult,
+    SINGLE_BET_MAX_BANKROLL_PCT,
+    apply_match_level_risk_controls,
+    blend_goals_prob_with_market,
+    blend_totals_outcome_breakdown,
+    clamp_kelly_fraction,
+    classify_execution_tier,
+    compute_market_vig,
+    get_correlation_group,
+    get_dynamic_min_ev,
 )
 from .pricing.score_matrix import ScoreMatrix
 
@@ -153,6 +168,10 @@ class MatchPricingOutput:
     away_luck_15: float = 0.0
     lineup_report: LineupAdjustmentReport | None = None
     betfair_report: BetfairMicrostructureReport | None = None
+    bankroll_used: float = DEFAULT_REFERENCE_BANKROLL
+    effective_kelly_fraction: float = 0.25
+    ttg_rows: list[dict[str, Any]] = field(default_factory=list)
+    crs_rows: list[dict[str, Any]] = field(default_factory=list)
 
 
 class FairOddsPricingService:
@@ -201,6 +220,7 @@ class FairOddsPricingService:
         with BetLedgerStore(self.db_path, cloud_sync=True) as ledger:
             ledger.refresh_closing_odds_from_live_cache(self.data_dir)
             settle_stats = ledger.auto_settle_pending_bets()
+            ledger.backfill_historical_fair_clv()
             rem_pending = ledger.list_pending_dicts()
 
         if rem_pending:
@@ -248,6 +268,7 @@ class FairOddsPricingService:
         with BetLedgerStore(self.db_path, cloud_sync=True) as ledger:
             clv_updated = ledger.refresh_closing_odds_from_live_cache(self.data_dir)
             settle_stats = ledger.auto_settle_pending_bets()
+            clv_updated += ledger.backfill_historical_fair_clv()
             rem_pending = ledger.list_pending_dicts()
 
         overseas_cnt = 0
@@ -296,6 +317,8 @@ class FairOddsPricingService:
                 primary.hhad_odds = secondary.hhad_odds
             if primary.hafu_odds is None and secondary.hafu_odds is not None:
                 primary.hafu_odds = secondary.hafu_odds
+            if primary.ttg_odds is None and secondary.ttg_odds is not None:
+                primary.ttg_odds = secondary.ttg_odds
             if not primary.leisu_intel and secondary.leisu_intel:
                 primary.leisu_intel = secondary.leisu_intel
             if not primary.home_rank and secondary.home_rank:
@@ -345,6 +368,7 @@ class FairOddsPricingService:
                             source_tag=item.get("source_tag", "体彩"),
                             leisu_intel=item.get("leisu_intel", ""),
                             hafu_odds=item.get("hafu_odds"),
+                            ttg_odds=item.get("ttg_odds"),
                         )
                     )
             except Exception:
@@ -400,6 +424,7 @@ class FairOddsPricingService:
                     "source_tag": f.source_tag,
                     "leisu_intel": f.leisu_intel,
                     "hafu_odds": f.hafu_odds,
+                    "ttg_odds": f.ttg_odds,
                 }
                 for f in merged_all
             ]
@@ -808,6 +833,8 @@ class FairOddsPricingService:
         hhad_line: float | None = None,
         hhad_odds: tuple[float, float, float] | None = None,
         hafu_odds: dict[str, float] | None = None,
+        ttg_odds: dict[str, float] | None = None,
+        crs_odds: dict[str, float] | None = None,
         kickoff_time: datetime | None = None,
         open_1x2: tuple[float, float, float] | None = None,
         live_1x2: tuple[float, float, float] | None = None,
@@ -977,16 +1004,21 @@ class FairOddsPricingService:
 
         opportunities: list[dict[str, Any]] = []
         devig_fn = devig_shin if devig_method == "shin" else devig_power
+        eff_kelly_frac = clamp_kelly_fraction(kelly_fraction)
 
         active_1x2 = live_1x2 or open_1x2
         if active_1x2 is not None and all(x > 1.0 for x in active_1x2):
+            vig_1x2 = compute_market_vig(active_1x2)
+            min_ev_1x2 = get_dynamic_min_ev("1x2", vig_1x2)
             mkt_fair_1x2 = devig_1x2(*active_1x2, method=devig_method)
             labels_1x2 = [("H", "主胜 (1)"), ("D", "平局 (X)"), ("A", "客胜 (2)")]
             for idx, (code, label) in enumerate(labels_1x2):
                 mp = final_1x2[idx]
                 mo = active_1x2[idx]
                 ev = expected_value_1x2(mp, mo)
-                kf = fractional_kelly_binary(mp, mo, fraction=kelly_fraction)
+                kf = fractional_kelly_binary(
+                    mp, mo, fraction=eff_kelly_frac, max_stake_pct=SINGLE_BET_MAX_BANKROLL_PCT
+                )
                 opportunities.append(
                     {
                         "玩法": "1X2 胜平负",
@@ -994,10 +1026,14 @@ class FairOddsPricingService:
                         "市场": "1x2",
                         "方向": label,
                         "盘口线": "-",
+                        "原始模型概率": round(mp, 4),
                         "模型概率": round(mp, 4),
                         "模型公平赔率": round(fair_1x2[idx], 3),
                         "庄家去水概率": round(mkt_fair_1x2[idx], 4),
                         "当前市场赔率": round(mo, 3),
+                        "盘口抽水率": round(vig_1x2, 4),
+                        "动态EV门槛": round(min_ev_1x2, 4),
+                        "执行分层": classify_execution_tier("1x2"),
                         "预期收益率 EV": round(ev, 4),
                         "0.25x凯利比例": round(kf, 4),
                         "建议注额": round(bankroll * kf, 1),
@@ -1006,6 +1042,8 @@ class FairOddsPricingService:
 
         # 1b) 竞彩三项让球胜平负 (HHAD，如主让 -1 或受让 +1，由 10x10 比分矩阵精确计算三项概率)
         if hhad_line is not None and hhad_odds is not None and all(x > 1.0 for x in hhad_odds):
+            vig_hhad = compute_market_vig(hhad_odds)
+            min_ev_hhad = get_dynamic_min_ev("hhad", vig_hhad)
             n_r, n_c = cal_sm.matrix.shape
             ig, jg = np.meshgrid(np.arange(n_r), np.arange(n_c), indexing="ij")
             adj_diff = (ig + float(hhad_line)) - jg
@@ -1024,7 +1062,9 @@ class FairOddsPricingService:
                 mp = hh_probs[idx_h]
                 mo = hhad_odds[idx_h]
                 ev = expected_value_1x2(mp, mo)
-                kf = fractional_kelly_binary(mp, mo, fraction=kelly_fraction)
+                kf = fractional_kelly_binary(
+                    mp, mo, fraction=eff_kelly_frac, max_stake_pct=SINGLE_BET_MAX_BANKROLL_PCT
+                )
                 opportunities.append(
                     {
                         "玩法": "让球胜平负",
@@ -1032,10 +1072,14 @@ class FairOddsPricingService:
                         "市场": "hhad",
                         "方向": label,
                         "盘口线": f"{hhad_line:+g}",
+                        "原始模型概率": round(mp, 4),
                         "模型概率": round(mp, 4),
                         "模型公平赔率": round(1.0 / max(mp, 1e-9), 3),
                         "庄家去水概率": round(mkt_hh_fair[idx_h], 4),
                         "当前市场赔率": round(mo, 3),
+                        "盘口抽水率": round(vig_hhad, 4),
+                        "动态EV门槛": round(min_ev_hhad, 4),
+                        "执行分层": classify_execution_tier("hhad"),
                         "预期收益率 EV": round(ev, 4),
                         "0.25x凯利比例": round(kf, 4),
                         "建议注额": round(bankroll * kf, 1),
@@ -1044,6 +1088,8 @@ class FairOddsPricingService:
 
         eff_ah_line = live_ah_line if live_ah_line is not None else open_ah_line
         if eff_ah_line is not None and live_ah_odds is not None and all(x > 1.0 for x in live_ah_odds):
+            vig_ah = compute_market_vig(live_ah_odds)
+            min_ev_ah = get_dynamic_min_ev("ah", vig_ah)
             h_bk, a_bk = price_asian_handicap(cal_sm, eff_ah_line)
             mkt_ah_p = devig_fn(live_ah_odds)
             for idx_s, (side_code, label, bk, line_disp) in enumerate(
@@ -1054,7 +1100,9 @@ class FairOddsPricingService:
             ):
                 mo = live_ah_odds[idx_s]
                 ev = bk.expected_value(mo)
-                kf = fractional_kelly_breakdown(bk, mo, fraction=kelly_fraction)
+                kf = fractional_kelly_breakdown(
+                    bk, mo, fraction=eff_kelly_frac, max_stake_pct=SINGLE_BET_MAX_BANKROLL_PCT
+                )
                 opportunities.append(
                     {
                         "玩法": "亚盘 (AH)",
@@ -1062,10 +1110,14 @@ class FairOddsPricingService:
                         "市场": "ah",
                         "方向": label,
                         "盘口线": line_disp,
+                        "原始模型概率": round(bk.effective_prob, 4),
                         "模型概率": round(bk.effective_prob, 4),
                         "模型公平赔率": round(bk.fair_odds, 3),
                         "庄家去水概率": round(float(mkt_ah_p[idx_s]), 4),
                         "当前市场赔率": round(mo, 3),
+                        "盘口抽水率": round(vig_ah, 4),
+                        "动态EV门槛": round(min_ev_ah, 4),
+                        "执行分层": classify_execution_tier("ah"),
                         "预期收益率 EV": round(ev, 4),
                         "0.25x凯利比例": round(kf, 4),
                         "建议注额": round(bankroll * kf, 1),
@@ -1073,17 +1125,26 @@ class FairOddsPricingService:
                 )
 
         if live_ou_line is not None and live_ou_odds is not None and all(x > 1.0 for x in live_ou_odds):
+            vig_ou = compute_market_vig(live_ou_odds)
+            min_ev_ou = get_dynamic_min_ev("ou", vig_ou)
             o_bk, u_bk = price_totals(cal_sm, live_ou_line)
             mkt_ou_p = devig_fn(live_ou_odds)
-            for idx_t, (side_code, label, bk) in enumerate(
+            for idx_t, (side_code, label, raw_bk) in enumerate(
                 [
                     ("over", f"大球 Over {live_ou_line:g}", o_bk),
                     ("under", f"小球 Under {live_ou_line:g}", u_bk),
                 ]
             ):
                 mo = live_ou_odds[idx_t]
-                ev = bk.expected_value(mo)
-                kf = fractional_kelly_breakdown(bk, mo, fraction=kelly_fraction)
+                mkt_fp = float(mkt_ou_p[idx_t])
+                # 大小球市场先验融合：P_blend = 0.30 * P_model + 0.70 * P_market_fair
+                blended_bk = blend_totals_outcome_breakdown(
+                    raw_bk, mkt_fp, model_weight=GOALS_BLEND_MODEL_WEIGHT
+                )
+                ev = blended_bk.expected_value(mo)
+                kf = fractional_kelly_breakdown(
+                    blended_bk, mo, fraction=eff_kelly_frac, max_stake_pct=SINGLE_BET_MAX_BANKROLL_PCT
+                )
                 opportunities.append(
                     {
                         "玩法": "大小球 (OU)",
@@ -1091,10 +1152,14 @@ class FairOddsPricingService:
                         "市场": "ou",
                         "方向": label,
                         "盘口线": f"{live_ou_line:g}",
-                        "模型概率": round(bk.effective_prob, 4),
-                        "模型公平赔率": round(bk.fair_odds, 3),
-                        "庄家去水概率": round(float(mkt_ou_p[idx_t]), 4),
+                        "原始模型概率": round(raw_bk.effective_prob, 4),
+                        "模型概率": round(blended_bk.effective_prob, 4),
+                        "模型公平赔率": round(blended_bk.fair_odds, 3),
+                        "庄家去水概率": round(mkt_fp, 4),
                         "当前市场赔率": round(mo, 3),
+                        "盘口抽水率": round(vig_ou, 4),
+                        "动态EV门槛": round(min_ev_ou, 4),
+                        "执行分层": classify_execution_tier("ou"),
                         "预期收益率 EV": round(ev, 4),
                         "0.25x凯利比例": round(kf, 4),
                         "建议注额": round(bankroll * kf, 1),
@@ -1108,10 +1173,13 @@ class FairOddsPricingService:
                     opp["0.25x凯利比例"] = round(opp["0.25x凯利比例"] * bf_m, 4)
                     opp["建议注额"] = round(bankroll * opp["0.25x凯利比例"], 1)
 
-        # 按凯利对数效用仓位优先排序（让涵盖赢+平的高胜率受让亚盘优先于低命中率裸搏平局成为头号主推！）
+        # 优先在通过动态 EV 门槛的候选中挑选头号主推；若无达标项则回退展示最高 EV 供参考
         opportunities.sort(key=lambda x: (x["0.25x凯利比例"], x["预期收益率 EV"]), reverse=True)
+        gated_opps = [o for o in opportunities if float(o["预期收益率 EV"]) >= float(o.get("动态EV门槛", 0.025))]
         pos_opps = [o for o in opportunities if o["预期收益率 EV"] > 0]
-        if pos_opps:
+        if gated_opps:
+            best_opp = max(gated_opps, key=lambda x: (x["0.25x凯利比例"], x["预期收益率 EV"]))
+        elif pos_opps:
             best_opp = max(pos_opps, key=lambda x: (x["0.25x凯利比例"], x["预期收益率 EV"]))
         else:
             best_opp = max(opportunities, key=lambda x: x["预期收益率 EV"]) if opportunities else None
@@ -1200,6 +1268,118 @@ class FairOddsPricingService:
             low_sample_freeze=low_sample,
         )
 
+        # 总进球 (TTG 8项) 真实盘口去水 + 0.30 市场先验融合定价
+        ttg_rows: list[dict[str, Any]] = []
+        if ttg_odds:
+            ttg_keys = ("0", "1", "2", "3", "4", "5", "6", "7+")
+            norm_ttg: dict[str, float] = {}
+            for rk, rv in ttg_odds.items():
+                if rv is None or float(rv) <= 1.0:
+                    continue
+                ks = str(rk).strip().lower().replace("球", "")
+                if ks.startswith("s") and ks[1:].isdigit():
+                    ks = "7+" if int(ks[1:]) >= 7 else ks[1:]
+                elif ks in ("7plus", ">=7", "7"):
+                    ks = "7+"
+                if ks in ttg_keys:
+                    norm_ttg[ks] = float(rv)
+            if len(norm_ttg) == 8:
+                odds_8 = [norm_ttg[k] for k in ttg_keys]
+                vig_ttg = compute_market_vig(odds_8)
+                min_ev_ttg = get_dynamic_min_ev("ttg", vig_ttg)
+                try:
+                    mkt_ttg_8 = devig_fn(odds_8)
+                except Exception:
+                    mkt_ttg_8 = devig_power(odds_8)
+                mat_t = cal_sm.matrix
+                nr_t, nc_t = mat_t.shape
+                ig_t, jg_t = np.meshgrid(np.arange(nr_t), np.arange(nc_t), indexing="ij")
+                tot_g = ig_t + jg_t
+                raw_ttg_8 = [float(mat_t[tot_g == k].sum()) for k in range(7)] + [float(mat_t[tot_g >= 7].sum())]
+                s_ttg = max(sum(raw_ttg_8), 1e-12)
+                raw_ttg_8 = [p / s_ttg for p in raw_ttg_8]
+
+                for idx_g, k_lbl in enumerate(ttg_keys):
+                    raw_p = raw_ttg_8[idx_g]
+                    mkt_p = float(mkt_ttg_8[idx_g])
+                    p_blend = blend_goals_prob_with_market(raw_p, mkt_p, model_weight=GOALS_BLEND_MODEL_WEIGHT)
+                    mo_g = odds_8[idx_g]
+                    ev_g = expected_value_1x2(p_blend, mo_g)
+                    kf_g = (
+                        fractional_kelly_binary(
+                            p_blend, mo_g, fraction=eff_kelly_frac, max_stake_pct=SINGLE_BET_MAX_BANKROLL_PCT
+                        )
+                        * anomaly.kelly_multiplier
+                    )
+                    ttg_rows.append(
+                        {
+                            "selection_code": k_lbl,
+                            "selection_label": f"总进球 {k_lbl}球",
+                            "raw_model_prob": round(raw_p, 4),
+                            "market_fair_prob": round(mkt_p, 4),
+                            "model_prob": round(p_blend, 4),
+                            "fair_odds": round(1.0 / max(p_blend, 1e-9), 2),
+                            "taken_odds": round(mo_g, 2),
+                            "vig": round(vig_ttg, 4),
+                            "min_ev_required": round(min_ev_ttg, 4),
+                            "ev": round(ev_g, 4),
+                            "kelly_fraction": round(kf_g, 4),
+                            "stake": round(bankroll * kf_g, 1),
+                        }
+                    )
+
+        # 精确比分 (CRS) 真实盘口定价（若外部提供实盘波胆赔率字典）
+        crs_rows: list[dict[str, Any]] = []
+        if crs_odds:
+            norm_crs: dict[str, float] = {}
+            for rk, rv in crs_odds.items():
+                if rv is not None and float(rv) > 1.0:
+                    norm_crs[str(rk).strip().replace(":", "-").replace(" ", "")] = float(rv)
+            if norm_crs:
+                vig_crs = compute_market_vig(norm_crs.values())
+                min_ev_crs = get_dynamic_min_ev("crs", vig_crs)
+                crs_mkt_map: dict[str, float] = {}
+                if len(norm_crs) >= 10:
+                    c_keys = list(norm_crs.keys())
+                    c_probs = devig_power([norm_crs[k] for k in c_keys])
+                    crs_mkt_map = {k: float(p) for k, p in zip(c_keys, c_probs)}
+
+                mat_c = cal_sm.matrix
+                nr_c, nc_c = mat_c.shape
+                for sc_key, mo_c in norm_crs.items():
+                    raw_pc = 0.0
+                    if "-" in sc_key:
+                        parts = sc_key.split("-", 1)
+                        if parts[0].isdigit() and parts[1].isdigit():
+                            hi, ai = int(parts[0]), int(parts[1])
+                            if 0 <= hi < nr_c and 0 <= ai < nc_c:
+                                raw_pc = float(mat_c[hi, ai])
+                    if raw_pc <= 1e-6:
+                        continue
+                    ev_c = expected_value_1x2(raw_pc, mo_c)
+                    kf_c = (
+                        fractional_kelly_binary(
+                            raw_pc, mo_c, fraction=eff_kelly_frac, max_stake_pct=SINGLE_BET_MAX_BANKROLL_PCT
+                        )
+                        * anomaly.kelly_multiplier
+                    )
+                    crs_rows.append(
+                        {
+                            "selection_code": sc_key,
+                            "selection_label": f"波胆 {sc_key}",
+                            "raw_model_prob": round(raw_pc, 4),
+                            "market_fair_prob": round(crs_mkt_map[sc_key], 4) if sc_key in crs_mkt_map else None,
+                            "model_prob": round(raw_pc, 4),
+                            "fair_odds": round(1.0 / max(raw_pc, 1e-9), 2),
+                            "taken_odds": round(mo_c, 2),
+                            "vig": round(vig_crs, 4),
+                            "min_ev_required": round(min_ev_crs, 4),
+                            "ev": round(ev_c, 4),
+                            "kelly_fraction": round(kf_c, 4),
+                            "stake": round(bankroll * kf_c, 1),
+                        }
+                    )
+
         return MatchPricingOutput(
             league=league,
             home_team=h_name,
@@ -1228,33 +1408,45 @@ class FairOddsPricingService:
             away_luck_15=a_luck,
             lineup_report=lineup_rep,
             betfair_report=bf_rep,
+            bankroll_used=float(bankroll),
+            effective_kelly_fraction=eff_kelly_frac,
+            ttg_rows=ttg_rows,
+            crs_rows=crs_rows,
         )
 
 
-def build_match_confident_picks(
+def build_match_confident_picks_with_audit(
     out: MatchPricingOutput,
     kickoff_time: datetime,
     league_pool: str,
     competition: str,
-    sim_stake: float = 100.0,
+    bankroll: float | None = None,
     include_multi_categories: bool = True,
-) -> list[dict[str, Any]]:
-    """提取单场比赛所有达到信心阈值或正期望值的买点（突破仅限第1名限制，覆盖胜平负/让球/亚盘/大小球/总进球/半全场/精确比分）。"""
-    if out.low_sample_warning:
-        return []
+) -> RiskControlResult:
+    """基于真实市场盘口提取单场比赛达标信号，并返回风控裁剪结果与完整拦截审计日志。
 
-    picks: list[dict[str, Any]] = []
-    seen_markets: set[str] = set()
+    核心铁律：
+    1. 彻底废除无真实盘口时的负 EV 虚拟赔率凑单逻辑；
+    2. 按玩法与盘口抽水率 `vig` 动态过滤最低 EV（`ah/1x2 >= 2.5%`、`ou/hhad >= 4.0%`、`hafu/ttg/crs >= max(8.0%, 0.5*vig)`）；
+    3. `ou` 与 `ttg` 统一采用 `0.30 * P_model + 0.70 * P_market_fair` 融合概率；
+    4. 高赔衍生组 (`hafu/crs`) 强制乘以 `0.40` 注码折扣，凯利上限锁死 `<= 0.25x`，单注 `<= 2.0%`；
+    5. 同一场比赛在三大相关性组内每组仅保留最高 EV 的 1 单，且单场总敞口超 `3.0%` 时按比例等比缩放。
+    """
+    if out.low_sample_warning or out.anomaly_report.kelly_multiplier <= 0.0:
+        return RiskControlResult()
 
-    # 1. 盘口机会池：所有满足正 EV (>= +1.5%) 且凯利 > 0 的高质量买点全部收入（不限于排第 1 的那一项）
+    eff_bankroll = float(bankroll) if (bankroll is not None and float(bankroll) > 0) else float(out.bankroll_used or DEFAULT_REFERENCE_BANKROLL)
+    raw_candidates: list[dict[str, Any]] = []
+
+    # 1. 主盘口机会池（1x2 / ah / hhad / ou）：收集所有 EV > 0 的真实盘口项交由风控引擎执行动态 EV 门控与组内去重
     for opp in out.opportunities:
         ev_v = float(opp.get("预期收益率 EV", 0.0))
-        kf_v = float(opp.get("0.25x凯利比例", 0.0))
-        if 0.015 <= ev_v <= 0.50 and kf_v > 0:
+        stk_v = float(opp.get("建议注额", 0.0))
+        if 0.0 < ev_v <= EV_ANOMALY_UPPER_CAP and stk_v > 0.0:
             mkt_code = str(opp["市场"]).lower()
-            seen_markets.add(mkt_code)
-            stk = float(opp.get("建议注额", 0.0))
-            picks.append(
+            vig_v = float(opp.get("盘口抽水率", 0.0))
+            min_ev_v = float(opp.get("动态EV门槛", get_dynamic_min_ev(mkt_code, vig_v)))
+            raw_candidates.append(
                 {
                     "kickoff_time": kickoff_time,
                     "league_pool": league_pool,
@@ -1265,155 +1457,159 @@ def build_match_confident_picks(
                     "selection_code": str(opp["选项代码"]),
                     "selection_label": str(opp["方向"]),
                     "line": opp.get("盘口线"),
+                    "raw_model_prob": float(opp.get("原始模型概率", opp["模型概率"])),
+                    "market_fair_prob": float(opp["庄家去水概率"]) if opp.get("庄家去水概率") is not None else None,
                     "model_prob": float(opp["模型概率"]),
                     "fair_odds": float(opp["模型公平赔率"]),
                     "taken_odds": float(opp["当前市场赔率"]),
-                    "stake": stk if stk >= 10.0 else sim_stake,
-                    "notes": f"高信正EV ({ev_v*100:+.1f}%)",
+                    "ev_at_placement": round(ev_v, 4),
+                    "vig": vig_v,
+                    "min_ev_required": min_ev_v,
+                    "execution_tier": classify_execution_tier(mkt_code),
+                    "stake": stk_v,
+                    "_exotic_discounted": False,
+                    "notes": f"正EV信号 ({ev_v*100:+.1f}% | 门槛{min_ev_v*100:.1f}%)",
                 }
             )
 
-    if not include_multi_categories:
-        return picks
+    if include_multi_categories:
+        # 2. 总进球 (TTG) 真实盘口融合后正 EV 候选
+        for tr in out.ttg_rows:
+            ev_t = float(tr["ev"])
+            stk_t = float(tr["stake"])
+            if 0.0 < ev_t <= EV_ANOMALY_UPPER_CAP and stk_t > 0.0:
+                raw_candidates.append(
+                    {
+                        "kickoff_time": kickoff_time,
+                        "league_pool": league_pool,
+                        "competition": competition,
+                        "home_team": out.home_team,
+                        "away_team": out.away_team,
+                        "market": "ttg",
+                        "selection_code": str(tr["selection_code"]),
+                        "selection_label": str(tr["selection_label"]),
+                        "line": None,
+                        "raw_model_prob": float(tr["raw_model_prob"]),
+                        "market_fair_prob": float(tr["market_fair_prob"]),
+                        "model_prob": float(tr["model_prob"]),
+                        "fair_odds": float(tr["fair_odds"]),
+                        "taken_odds": float(tr["taken_odds"]),
+                        "ev_at_placement": round(ev_t, 4),
+                        "vig": float(tr["vig"]),
+                        "min_ev_required": float(tr["min_ev_required"]),
+                        "execution_tier": classify_execution_tier("ttg"),
+                        "stake": stk_t,
+                        "_exotic_discounted": False,
+                        "notes": f"融合总进球 ({ev_t*100:+.1f}% | vig {float(tr['vig'])*100:.1f}%)",
+                    }
+                )
 
-    # 2. 胜平负高把握预测（若未因盘口正EV入选，但模型单边胜率 >= 56%）
-    if "1x2" not in seen_markets:
-        p1x2 = out.final_probs_1x2
-        best_i = int(np.argmax(p1x2))
-        if p1x2[best_i] >= 0.56:
-            c_map = [("H", "主胜 (1)"), ("D", "平局 (X)"), ("A", "客胜 (2)")]
-            sc, sl = c_map[best_i]
-            mp = float(p1x2[best_i])
-            fo = float(out.fair_odds_1x2[best_i])
-            picks.append(
-                {
-                    "kickoff_time": kickoff_time,
-                    "league_pool": league_pool,
-                    "competition": competition,
-                    "home_team": out.home_team,
-                    "away_team": out.away_team,
-                    "market": "1x2",
-                    "selection_code": sc,
-                    "selection_label": sl,
-                    "line": None,
-                    "model_prob": mp,
-                    "fair_odds": fo,
-                    "taken_odds": round(max(1.12, fo * 0.96), 2),
-                    "stake": sim_stake,
-                    "notes": f"模型高信胜平负 ({mp*100:.1f}%)",
-                }
-            )
+        # 3. 半全场 (HAFU) 真实盘口正 EV 候选（仅当具备真实体彩/市场半全场赔率时评估）
+        if out.htft_analysis and out.htft_analysis.rows:
+            hafu_quoted = [r for r in out.htft_analysis.rows if r.get("体彩半全场赔率") and float(r["体彩半全场赔率"]) > 1.0]
+            if hafu_quoted:
+                vig_hf = compute_market_vig([float(r["体彩半全场赔率"]) for r in hafu_quoted])
+                min_ev_hf = get_dynamic_min_ev("hafu", vig_hf)
+                for hr in hafu_quoted:
+                    mp_hf = float(hr["模型概率"])
+                    mo_hf = float(hr["体彩半全场赔率"])
+                    ev_hf = float(hr["预期收益率 EV"]) if hr.get("预期收益率 EV") is not None else (mp_hf * mo_hf - 1.0)
+                    if mp_hf < 0.06 or not (0.0 < ev_hf <= EV_ANOMALY_UPPER_CAP):
+                        continue
+                    kf_hf = (
+                        fractional_kelly_binary(
+                            mp_hf,
+                            mo_hf,
+                            fraction=out.effective_kelly_fraction,
+                            max_stake_pct=SINGLE_BET_MAX_BANKROLL_PCT,
+                        )
+                        * out.anomaly_report.kelly_multiplier
+                    )
+                    stk_hf = round(eff_bankroll * kf_hf, 1)
+                    if stk_hf <= 0.0:
+                        continue
+                    raw_candidates.append(
+                        {
+                            "kickoff_time": kickoff_time,
+                            "league_pool": league_pool,
+                            "competition": competition,
+                            "home_team": out.home_team,
+                            "away_team": out.away_team,
+                            "market": "hafu",
+                            "selection_code": str(hr["代码"]).lower(),
+                            "selection_label": f"半全场 {hr['半全场选项']}",
+                            "line": None,
+                            "raw_model_prob": round(mp_hf, 4),
+                            "market_fair_prob": float(hr["庄家去水概率"]) if hr.get("庄家去水概率") is not None else None,
+                            "model_prob": round(mp_hf, 4),
+                            "fair_odds": float(hr["无水公平赔率"]),
+                            "taken_odds": mo_hf,
+                            "ev_at_placement": round(ev_hf, 4),
+                            "vig": round(vig_hf, 4),
+                            "min_ev_required": round(min_ev_hf, 4),
+                            "execution_tier": classify_execution_tier("hafu"),
+                            "stake": stk_hf,
+                            "_exotic_discounted": False,
+                            "notes": f"高价值半全场 ({ev_hf*100:+.1f}% | vig {vig_hf*100:.1f}%)",
+                        }
+                    )
 
-    # 3. 大小球高把握预测（若未因盘口入选，且 2.5 球大/小模型有效概率 >= 57%）
-    if "ou" not in seen_markets:
-        o_bk, u_bk = price_totals(out.score_matrix, 2.5)
-        best_ou = ("over", "大球 Over 2.5", o_bk) if o_bk.effective_prob >= u_bk.effective_prob else ("under", "小球 Under 2.5", u_bk)
-        if best_ou[2].effective_prob >= 0.57:
-            bk_obj = best_ou[2]
-            picks.append(
-                {
-                    "kickoff_time": kickoff_time,
-                    "league_pool": league_pool,
-                    "competition": competition,
-                    "home_team": out.home_team,
-                    "away_team": out.away_team,
-                    "market": "ou",
-                    "selection_code": best_ou[0],
-                    "selection_label": best_ou[1],
-                    "line": 2.5,
-                    "model_prob": round(float(bk_obj.effective_prob), 4),
-                    "fair_odds": round(float(bk_obj.fair_odds), 3),
-                    "taken_odds": round(max(1.15, float(bk_obj.fair_odds) * 0.96), 2),
-                    "stake": sim_stake,
-                    "notes": f"模型高信大小球 ({bk_obj.effective_prob*100:.1f}%)",
-                }
-            )
+        # 4. 精确比分 (CRS) 真实盘口正 EV 候选
+        for cr in out.crs_rows:
+            ev_c = float(cr["ev"])
+            stk_c = float(cr["stake"])
+            if 0.0 < ev_c <= EV_ANOMALY_UPPER_CAP and stk_c > 0.0:
+                raw_candidates.append(
+                    {
+                        "kickoff_time": kickoff_time,
+                        "league_pool": league_pool,
+                        "competition": competition,
+                        "home_team": out.home_team,
+                        "away_team": out.away_team,
+                        "market": "crs",
+                        "selection_code": str(cr["selection_code"]),
+                        "selection_label": str(cr["selection_label"]),
+                        "line": None,
+                        "raw_model_prob": float(cr["raw_model_prob"]),
+                        "market_fair_prob": cr.get("market_fair_prob"),
+                        "model_prob": float(cr["model_prob"]),
+                        "fair_odds": float(cr["fair_odds"]),
+                        "taken_odds": float(cr["taken_odds"]),
+                        "ev_at_placement": round(ev_c, 4),
+                        "vig": float(cr["vig"]),
+                        "min_ev_required": float(cr["min_ev_required"]),
+                        "execution_tier": classify_execution_tier("crs"),
+                        "stake": stk_c,
+                        "_exotic_discounted": False,
+                        "notes": f"正EV波胆 ({ev_c*100:+.1f}% | vig {float(cr['vig'])*100:.1f}%)",
+                    }
+                )
 
-    # 4. 总进球区间高信心预测（0-1球 / 2-3球 / 4+球 集中度 >= 46%）
-    mat = out.score_matrix.matrix
-    n_r, n_c = mat.shape
-    ig, jg = np.meshgrid(np.arange(n_r), np.arange(n_c), indexing="ij")
-    tot_grid = ig + jg
-    p_01 = float(mat[tot_grid <= 1].sum())
-    p_23 = float(mat[(tot_grid >= 2) & (tot_grid <= 3)].sum())
-    p_4p = float(mat[tot_grid >= 4].sum())
-    bands = [("0-1", "总进球 0-1球", p_01), ("2-3", "总进球 2-3球", p_23), ("4+", "总进球 4+球", p_4p)]
-    top_band = max(bands, key=lambda x: x[2])
-    if top_band[2] >= 0.46:
-        fo_b = round(1.0 / max(top_band[2], 1e-6), 2)
-        picks.append(
-            {
-                "kickoff_time": kickoff_time,
-                "league_pool": league_pool,
-                "competition": competition,
-                "home_team": out.home_team,
-                "away_team": out.away_team,
-                "market": "ttg",
-                "selection_code": top_band[0],
-                "selection_label": top_band[1],
-                "line": None,
-                "model_prob": round(top_band[2], 4),
-                "fair_odds": fo_b,
-                "taken_odds": round(max(1.18, fo_b * 0.95), 2),
-                "stake": sim_stake,
-                "notes": f"模型高信总进球 ({top_band[2]*100:.1f}%)",
-            }
-        )
+    return apply_match_level_risk_controls(
+        raw_candidates,
+        fixture_uid_fn=_extract_fixture_uid_from_row,
+        bankroll=eff_bankroll,
+        enforce_ev_gate=True,
+    )
 
-    # 5. 半全场高信心或正 EV 剧本（正 EV 剧本概率 >= 14%，或头号剧本概率 >= 27%）
-    if out.htft_analysis:
-        ht_pick = None
-        bvp = out.htft_analysis.best_value_pick
-        if bvp and float(bvp["模型概率"]) >= 0.14:
-            ht_pick = bvp
-        elif out.htft_analysis.rows and float(out.htft_analysis.rows[0]["模型概率"]) >= 0.27:
-            ht_pick = out.htft_analysis.rows[0]
-        if ht_pick is not None:
-            mp_ht = float(ht_pick["模型概率"])
-            fo_ht = float(ht_pick["无水公平赔率"])
-            mo_ht = float(ht_pick["体彩半全场赔率"]) if ht_pick.get("体彩半全场赔率") else round(max(1.25, fo_ht * 0.93), 2)
-            picks.append(
-                {
-                    "kickoff_time": kickoff_time,
-                    "league_pool": league_pool,
-                    "competition": competition,
-                    "home_team": out.home_team,
-                    "away_team": out.away_team,
-                    "market": "hafu",
-                    "selection_code": str(ht_pick["代码"]).lower(),
-                    "selection_label": f"半全场 {ht_pick['半全场选项']}",
-                    "line": None,
-                    "model_prob": mp_ht,
-                    "fair_odds": fo_ht,
-                    "taken_odds": mo_ht,
-                    "stake": sim_stake,
-                    "notes": f"模型高信半全场 ({mp_ht*100:.1f}%)",
-                }
-            )
 
-    # 6. 精确比分波胆高集中度预测（Top-1 波胆发生概率 >= 11.0%）
-    if out.top5_scores:
-        s0 = out.top5_scores[0]
-        p_s0 = float(s0["prob"])
-        if p_s0 >= 0.11:
-            fo_s0 = float(s0["fair_odds"])
-            picks.append(
-                {
-                    "kickoff_time": kickoff_time,
-                    "league_pool": league_pool,
-                    "competition": competition,
-                    "home_team": out.home_team,
-                    "away_team": out.away_team,
-                    "market": "crs",
-                    "selection_code": str(s0["score"]),
-                    "selection_label": f"波胆 {s0['score']}",
-                    "line": None,
-                    "model_prob": round(p_s0, 4),
-                    "fair_odds": round(fo_s0, 2),
-                    "taken_odds": round(max(2.0, fo_s0 * 0.90), 2),
-                    "stake": round(sim_stake * 0.5, 1),
-                    "notes": f"Top1高信波胆 ({p_s0*100:.1f}%)",
-                }
-            )
-
-    return picks
+def build_match_confident_picks(
+    out: MatchPricingOutput,
+    kickoff_time: datetime,
+    league_pool: str,
+    competition: str,
+    sim_stake: float = 100.0,
+    include_multi_categories: bool = True,
+    bankroll: float | None = None,
+) -> list[dict[str, Any]]:
+    """提取单场比赛经市场先验融合、动态 EV 门槛过滤、同场三组去重与 3% 敞口封顶后的达标买点列表。"""
+    _ = sim_stake  # 保留参数签名向后兼容；实际注码严格由分数凯利与本金风控锁决定
+    res = build_match_confident_picks_with_audit(
+        out=out,
+        kickoff_time=kickoff_time,
+        league_pool=league_pool,
+        competition=competition,
+        bankroll=bankroll,
+        include_multi_categories=include_multi_categories,
+    )
+    return res.accepted_picks

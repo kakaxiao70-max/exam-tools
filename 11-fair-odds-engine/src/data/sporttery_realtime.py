@@ -169,6 +169,7 @@ class UpcomingFixture:
     source_tag: str = "体彩"
     leisu_intel: str = ""
     hafu_odds: dict[str, float] | None = None
+    ttg_odds: dict[str, float] | None = None
 
 
 def pool_for_competition(comp_name: str) -> str:
@@ -351,6 +352,7 @@ class SportteryRealtimeCollector:
             hhad_tuple = (hh, hd, ha) if (hh and hd and ha) else None
 
             ou25_tuple = _derive_ou25_from_ttg(pack.get("ttg"))
+            ttg_dict = _parse_ttg_odds_dict(pack.get("ttg"))
 
             hafu_raw = pack.get("hafu") or {}
             hafu_dict: dict[str, float] = {}
@@ -376,6 +378,7 @@ class SportteryRealtimeCollector:
                     ou25_implied_odds=ou25_tuple,
                     is_neutral_default=(comp in DEFAULT_NEUTRAL_COMPETITIONS),
                     hafu_odds=hafu_dict if len(hafu_dict) == 9 else None,
+                    ttg_odds=ttg_dict,
                 )
             )
 
@@ -721,3 +724,19 @@ def _derive_ou25_from_ttg(ttg_raw: Any) -> tuple[float, float] | None:
     if found_u == 3 and found_o >= 4 and inv_under > 0.05 and inv_over > 0.05:
         return round(1.0 / inv_over, 3), round(1.0 / inv_under, 3)
     return None
+
+
+def _parse_ttg_odds_dict(ttg_raw: Any) -> dict[str, float] | None:
+    """提取竞彩总进球 8 项原始赔率（`0..6` 及 `7+`），供总进球去水先验融合与抽水率动态 EV 门控使用。"""
+    if not ttg_raw:
+        return None
+    item = ttg_raw[0] if isinstance(ttg_raw, list) and ttg_raw else (ttg_raw if isinstance(ttg_raw, dict) else None)
+    if not isinstance(item, dict):
+        return None
+    out: dict[str, float] = {}
+    for k in range(8):
+        key_std = "7+" if k == 7 else str(k)
+        val = _safe_float(item.get(f"s{k}") or item.get(key_std) or item.get(str(k)))
+        if val and val > 1.0:
+            out[key_std] = round(float(val), 2)
+    return out if len(out) == 8 else None
