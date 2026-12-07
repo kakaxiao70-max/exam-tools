@@ -244,3 +244,29 @@ def test_hafu_ft_mismatch_short_circuit_and_espn_ht_extraction() -> None:
     parsed = parse_espn_scoreboard_events(mock_espn, "ita.1")
     assert len(parsed) == 1
     assert parsed[0][3:7] == (2, 2, 1, 0)
+
+    # 3. 验证无 linescores、仅含 details 进球分钟数时也能提取半场比分（不抛 NameError）
+    mock_espn_details_only = {
+        "events": [
+            {
+                "id": "7002",
+                "date": "2026-12-06T15:15Z",
+                "status": {"type": {"completed": True}},
+                "competitions": [
+                    {
+                        "competitors": [
+                            {"homeAway": "home", "score": "1", "team": {"id": "11", "displayName": "Athletic Club"}},
+                            {"homeAway": "away", "score": "1", "team": {"id": "22", "displayName": "Real Madrid"}},
+                        ],
+                        "details": [
+                            {"scoringPlay": True, "team": {"id": "11"}, "clock": {"displayValue": "38'"}},
+                            {"scoringPlay": True, "team": {"id": "22"}, "clock": {"displayValue": "78'"}},
+                        ],
+                    }
+                ],
+            }
+        ]
+    }
+    parsed2 = parse_espn_scoreboard_events(mock_espn_details_only, "esp.1")
+    assert len(parsed2) == 1
+    assert parsed2[0][3:7] == (1, 1, 1, 0)

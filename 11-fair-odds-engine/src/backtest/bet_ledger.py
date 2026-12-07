@@ -557,6 +557,28 @@ class BetLedgerStore:
                 for av in a_variants:
                     match_idx.setdefault((hv, av), []).append(pack)
 
+        # 同时从账本自身已结算同场兄弟注单继承完场/半场比分（避免同一场比赛一条已结、另一条因接口瞬时波动漏结）
+        sib_rows = self._conn.execute(
+            """
+            SELECT kickoff_time, home_team, away_team, final_score, ht_score
+            FROM bet_ledger
+            WHERE kickoff_time >= ? AND final_score IS NOT NULL AND final_score LIKE '%:%'
+            """,
+            (cutoff_str,),
+        ).fetchall()
+        for sr in sib_rows:
+            try:
+                s_dt = datetime.fromisoformat(str(sr["kickoff_time"])).date()
+                hg_s, ag_s = [int(x) for x in str(sr["final_score"]).split(":", 1)]
+                hth_s = hta_s = None
+                if sr["ht_score"] and ":" in str(sr["ht_score"]):
+                    hth_s, hta_s = [int(x) for x in str(sr["ht_score"]).split(":", 1)]
+                match_idx.setdefault((str(sr["home_team"]).strip(), str(sr["away_team"]).strip()), []).append(
+                    (s_dt, hg_s, ag_s, hth_s, hta_s, {})
+                )
+            except Exception:
+                continue
+
         settled_cnt = 0
         now_str = bjt_now_naive().strftime("%Y-%m-%dT%H:%M:%S")
 
