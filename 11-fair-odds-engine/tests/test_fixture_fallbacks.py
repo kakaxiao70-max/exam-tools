@@ -627,10 +627,12 @@ def test_parse_odds_api_events_maps_pinnacle_odds_to_cn() -> None:
     assert fx.competition == "英超"
     assert fx.pool_code == "GLOBAL_CLUB"
     assert fx.source_tag == "海外兜底"
-    # 平博盘口必须被正确提取
+    # h2h（3 项 1X2）仅当 3 个赔率均 > 1.0 才赋值
     assert fx.had_odds == (2.15, 3.40, 3.25)
-    assert fx.hhad_line == -0.5
-    assert fx.hhad_odds == (1.95, 1.90)
+    # spreads 是 2 项亚盘让球，不是体彩 3 项 HHAD，必须保持 None，防止 devig_1x2(*hhad_odds) TypeError
+    assert fx.hhad_line is None
+    assert fx.hhad_odds is None
+    # totals（2 项大小球）
     assert fx.ou25_implied_odds == (1.88, 1.92)
 
 
@@ -703,3 +705,109 @@ def test_resolve_direct_success_also_records_tier_diagnostic(tmp_path: Path) -> 
     )
     assert res.source == ffb.SOURCE_DIRECT
     assert "直连(总2/未来1场)" in res.tier_diagnostic
+
+
+# --------------------------------------------------------------------------------------
+# 7. 端到端回归：OddsAPI 赛程直接喂给 price_match() 零报错 + 防呆
+# --------------------------------------------------------------------------------------
+def test_odds_api_fixture_prices_safely_via_price_match() -> None:
+    """OddsAPI 解析出的赛程（h2h+spreads+totals）直接喂给 app.py 同款 price_match()，必须零 TypeError/KeyError。
+
+    这是线上崩溃的精确复现：parse_odds_api_events 曾把 2 项 spreads 塞进 hhad_odds，
+    导致 devig_1x2(*hhad_odds) 解包 2 个参数给需要 3 个参数的函数而 TypeError。
+    """
+    engine_root = Path(__file__).resolve().parents[1]
+    if not (engine_root / "data" / "fair_odds.db").exists():
+        pytest.skip("缺少本地 fair_odds.db 底库")
+
+    from src.engine_service import FairOddsPricingService
+
+    svc = FairOddsPricingService(engine_root / "data")
+    fx = ffb.parse_odds_api_events([_odds_api_event()], "英超", now=bjt_now_naive(), horizon_days=3)[0]
+
+    # 完全复刻 app.py 大厅的调用方式（had_odds 传给 open_1x2/live_1x2，hhad 保持 None）
+    out = svc.price_match(
+        league=fx.pool_code,
+        home_team=fx.home_team,
+        away_team=fx.away_team,
+        neutral_venue=fx.is_neutral_default,
+        home_rank_tag=fx.home_rank,
+        away_rank_tag=fx.away_rank,
+        hhad_line=fx.hhad_line,
+        hhad_odds=fx.hhad_odds,
+        hafu_odds=fx.hafu_odds,
+        ttg_odds=fx.ttg_odds,
+        kickoff_time=fx.kickoff_time,
+        open_1x2=fx.had_odds,
+        live_1x2=fx.had_odds,
+        open_ah_line=None,
+        live_ah_line=None,
+        live_ah_odds=None,
+        live_ou_line=None,
+        live_ou_odds=None,
+    )
+
+    assert len(out.fair_odds_1x2) == 3
+    assert all(o > 1.0 for o in out.fair_odds_1x2)
+    assert abs(sum(out.final_probs_1x2) - 1.0) < 1e-9
+
+
+def test_price_match_survives_hhad_line_without_hhad_odds() -> None:
+    """防呆：hhad_line=-1 但 hhad_odds=None 时绝不崩溃（残缺让球线安全跳过）。"""
+    engine_root = Path(__file__).resolve().parents[1]
+    if not (engine_root / "data" / "fair_odds.db").exists():
+        pytest.skip("缺少本地 fair_odds.db 底库")
+
+    from src.engine_service import FairOddsPricingService
+
+    svc = FairOddsPricingService(engine_root / "data")
+    out = svc.price_match(
+        league="GLOBAL_CLUB",
+        home_team="阿森纳",
+        away_team="切尔西",
+        kickoff_time=bjt_now_naive() + timedelta(hours=6),
+        open_1x2=None,
+        live_1x2=None,
+        open_ah_line=None,
+        live_ah_line=None,
+        live_ah_odds=None,
+        hhad_line=-1,          # 有让球线
+        hhad_odds=None,         # 但无让球赔率 → 必须安全跳过
+        hafu_odds=None,
+        ttg_odds=None,
+    )
+    assert len(out.fair_odds_1x2) == 3
+
+
+def test_price_match_survives_two_element_hhad_odds() -> None:
+    """防呆：2 元素 hhad_odds（错误塞入的 spreads）绝不触发 devig_1x2 TypeError。
+
+    这是线上 49 场崩溃的精确根因：parse_odds_api_events 曾把 2 项 spreads 赋值给 hhad_odds，
+    price_match 守卫 all(x > 1.0 for x in hhad_odds) 对 2 元素也通过，
+    但 devig_1x2(*hhad_odds) 解包 2 个参数 → TypeError。
+    """
+    engine_root = Path(__file__).resolve().parents[1]
+    if not (engine_root / "data" / "fair_odds.db").exists():
+        pytest.skip("缺少本地 fair_odds.db 底库")
+
+    from src.engine_service import FairOddsPricingService
+
+    svc = FairOddsPricingService(engine_root / "data")
+    # 直接模拟残缺的 2 元素 hhad_odds（修复前的错误数据形态）
+    out = svc.price_match(
+        league="GLOBAL_CLUB",
+        home_team="阿森纳",
+        away_team="切尔西",
+        kickoff_time=bjt_now_naive() + timedelta(hours=6),
+        open_1x2=None,
+        live_1x2=None,
+        open_ah_line=None,
+        live_ah_line=None,
+        live_ah_odds=None,
+        hhad_line=-0.5,
+        hhad_odds=(1.95, 1.90),   # 2 元素 → 必须 len 校验拦截，安全跳过
+        hafu_odds=None,
+        ttg_odds=None,
+    )
+    assert len(out.fair_odds_1x2) == 3
+    assert all(o > 1.0 for o in out.fair_odds_1x2)

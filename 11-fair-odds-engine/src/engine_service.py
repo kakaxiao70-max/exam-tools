@@ -1073,7 +1073,7 @@ class FairOddsPricingService:
         eff_kelly_frac = clamp_kelly_fraction(kelly_fraction)
 
         active_1x2 = live_1x2 or open_1x2
-        if active_1x2 is not None and all(x > 1.0 for x in active_1x2):
+        if active_1x2 is not None and isinstance(active_1x2, (tuple, list)) and len(active_1x2) == 3 and all(x is not None and float(x) > 1.0 for x in active_1x2):
             vig_1x2 = compute_market_vig(active_1x2)
             min_ev_1x2 = get_dynamic_min_ev("1x2", vig_1x2)
             mkt_fair_1x2 = devig_1x2(*active_1x2, method=devig_method)
@@ -1107,7 +1107,13 @@ class FairOddsPricingService:
                 )
 
         # 1b) 竞彩三项让球胜平负 (HHAD，如主让 -1 或受让 +1，由 10x10 比分矩阵精确计算三项概率)
-        if hhad_line is not None and hhad_odds is not None and all(x > 1.0 for x in hhad_odds):
+        if (
+            hhad_line is not None
+            and hhad_odds is not None
+            and isinstance(hhad_odds, (tuple, list))
+            and len(hhad_odds) == 3
+            and all(x is not None and float(x) > 1.0 for x in hhad_odds)
+        ):
             vig_hhad = compute_market_vig(hhad_odds)
             min_ev_hhad = get_dynamic_min_ev("hhad", vig_hhad)
             n_r, n_c = cal_sm.matrix.shape
@@ -1153,7 +1159,13 @@ class FairOddsPricingService:
                 )
 
         eff_ah_line = live_ah_line if live_ah_line is not None else open_ah_line
-        if eff_ah_line is not None and live_ah_odds is not None and all(x > 1.0 for x in live_ah_odds):
+        if (
+            eff_ah_line is not None
+            and live_ah_odds is not None
+            and isinstance(live_ah_odds, (tuple, list))
+            and len(live_ah_odds) == 2
+            and all(x is not None and float(x) > 1.0 for x in live_ah_odds)
+        ):
             vig_ah = compute_market_vig(live_ah_odds)
             min_ev_ah = get_dynamic_min_ev("ah", vig_ah)
             h_bk, a_bk = price_asian_handicap(cal_sm, eff_ah_line)
@@ -1190,7 +1202,13 @@ class FairOddsPricingService:
                     }
                 )
 
-        if live_ou_line is not None and live_ou_odds is not None and all(x > 1.0 for x in live_ou_odds):
+        if (
+            live_ou_line is not None
+            and live_ou_odds is not None
+            and isinstance(live_ou_odds, (tuple, list))
+            and len(live_ou_odds) == 2
+            and all(x is not None and float(x) > 1.0 for x in live_ou_odds)
+        ):
             vig_ou = compute_market_vig(live_ou_odds)
             min_ev_ou = get_dynamic_min_ev("ou", vig_ou)
             o_bk, u_bk = price_totals(cal_sm, live_ou_line)

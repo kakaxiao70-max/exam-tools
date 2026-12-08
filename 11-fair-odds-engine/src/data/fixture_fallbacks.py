@@ -819,6 +819,10 @@ def parse_odds_api_events(
         ev_id = str(ev.get("id") or "").strip() or f"{kickoff:%Y%m%d%H%M}_{home_cn}_{away_cn}"
 
         # 提取平博盘口（pinnacle 优先，与 odds_autofill TheOddsAPIClient 一致）
+        # 严格区分：
+        #   - h2h（3 项 1X2）→ had_odds（仅当 3 个赔率均 > 1.0 才赋值）
+        #   - spreads（2 项亚盘让球）→ 不是体彩 3 项 HHAD，hhad_line/hhad_odds 必须保持 None
+        #   - totals（2 项大小球）→ ou25_implied_odds（2 项，仅当 2 个赔率均 > 1.0 才赋值）
         had_odds = hhad_line = hhad_odds = ou25_implied = None
         bms_by_key = {str(b.get("key", "")): b for b in (ev.get("bookmakers") or [])}
         chosen_bm = None
@@ -836,23 +840,23 @@ def parse_odds_api_events(
                     oh = next((float(o["price"]) for o in outcomes if o.get("name") == home_en and o.get("price")), None)
                     oa = next((float(o["price"]) for o in outcomes if o.get("name") == away_en and o.get("price")), None)
                     od = next((float(o["price"]) for o in outcomes if str(o.get("name", "")).lower() == "draw" and o.get("price")), None)
-                    if oh and od and oa:
+                    # 仅当 3 个赔率全部为有效正数 > 1.0 时才赋值，否则置 None
+                    if oh and od and oa and oh > 1.0 and od > 1.0 and oa > 1.0:
                         had_odds = (round(oh, 2), round(od, 2), round(oa, 2))
                 elif m_key == "spreads":
-                    h_out = next((o for o in outcomes if o.get("name") == home_en), None)
-                    a_out = next((o for o in outcomes if o.get("name") == away_en), None)
-                    if h_out and a_out and "point" in h_out:
-                        try:
-                            hhad_line = round(float(h_out["point"]), 2)
-                            hhad_odds = (round(float(h_out["price"]), 2), round(float(a_out["price"]), 2))
-                        except (ValueError, KeyError, TypeError):
-                            pass
+                    # The Odds API spreads 是 2 项亚盘让球（主/客），不是体彩 3 项让球胜平负 (HHAD)。
+                    # 严禁塞进 hhad_line/hhad_odds（3 项），否则 price_match 中 devig_1x2(*hhad_odds) 会 TypeError。
+                    # 亚盘让球信息由「定向刷新平博」按需补全到 price_match 的 live_ah_line/live_ah_odds 参数。
+                    pass
                 elif m_key == "totals":
                     o_out = next((o for o in outcomes if str(o.get("name", "")).lower() == "over"), None)
                     u_out = next((o for o in outcomes if str(o.get("name", "")).lower() == "under"), None)
                     if o_out and u_out and "point" in o_out:
                         try:
-                            ou25_implied = (round(float(o_out["price"]), 2), round(float(u_out["price"]), 2))
+                            op = float(o_out["price"])
+                            up = float(u_out["price"])
+                            if op > 1.0 and up > 1.0:
+                                ou25_implied = (round(op, 2), round(up, 2))
                         except (ValueError, KeyError, TypeError):
                             pass
 
