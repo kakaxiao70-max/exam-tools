@@ -652,6 +652,112 @@ def test_fetch_odds_api_skips_silently_without_api_key(tmp_path: Path, monkeypat
     assert ffb.fetch_odds_api_upcoming_fixtures(tmp_path, now=NOW) == []
 
 
+# --------------------------------------------------------------------------------------
+# 7b. 额度止血：大厅兜底必须用 0 额度 /events 接口，严禁 /odds
+# --------------------------------------------------------------------------------------
+def _events_endpoint_payload() -> list[dict[str, Any]]:
+    """The Odds API `/sports/{key}/events` 精简结构（无 bookmakers 字段）。"""
+    from datetime import timezone
+
+    ct = (NOW + timedelta(hours=10)).astimezone(timezone.utc)
+    return [
+        {
+            "id": "ev_events_001",
+            "home_team": "Arsenal",
+            "away_team": "Chelsea",
+            "commence_time": ct.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "sport_key": "soccer_epl",
+        },
+        {
+            "id": "ev_events_002",
+            "home_team": "Real Madrid",
+            "away_team": "Barcelona",
+            # 超出 3 天窗口（NOW + 100h），应被过滤
+            "commence_time": (NOW + timedelta(hours=100)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        },
+    ]
+
+
+class _CapturingResponse:
+    def __init__(self, status_code: int, payload: Any, headers: dict[str, str] | None = None):
+        self.status_code = status_code
+        self._payload = payload
+        self.headers = headers or {}
+
+    def json(self) -> Any:
+        return self._payload
+
+
+def test_fetch_odds_api_uses_events_endpoint_not_odds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """额度止血核心断言：fetch_odds_api_upcoming_fixtures 必须请求 /events（0 额度），严禁 /odds（收费）。"""
+    # 写入一个假的 API Key（与 load_saved_odds_api_key 的读取路径/字段一致）
+    monkeypatch.delenv("THE_ODDS_API_KEY", raising=False)
+    cfg_path = tmp_path / "raw_live" / "odds_api_config.json"
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    import json as _json
+
+    cfg_path.write_text(_json.dumps({"the_odds_api_key": "fake_key_for_test"}), encoding="utf-8")
+
+    requested_urls: list[str] = []
+
+    def fake_get(url, params=None, headers=None, timeout=None, **kwargs):
+        requested_urls.append(url)
+        return _CapturingResponse(200, _events_endpoint_payload(), {"x-requests-remaining": "146", "x-requests-used": "0"})
+
+    monkeypatch.setattr("requests.get", fake_get)
+
+    got = ffb.fetch_odds_api_upcoming_fixtures(tmp_path, now=NOW, sport_keys=["soccer_epl"])
+
+    assert len(requested_urls) == 1
+    assert "/events" in requested_urls[0]
+    assert "/odds" not in requested_urls[0], "严禁请求收费的 /odds 接口！"
+    assert len(got) == 1  # 只有 1 场在 3 天窗口内
+
+
+def test_parse_odds_api_events_events_endpoint_no_bookmakers() -> None:
+    """/events 精简结构（无 bookmakers）解析后盘口必须全 None。"""
+    got = ffb.parse_odds_api_events(_events_endpoint_payload(), "英超", now=NOW, horizon_days=3)
+
+    assert len(got) == 1  # ev_events_002 超 3 天窗口被滤
+    fx = got[0]
+    assert fx.home_team == "阿森纳"
+    assert fx.away_team == "切尔西"
+    assert fx.had_odds is None
+    assert fx.hhad_line is None
+    assert fx.hhad_odds is None
+    assert fx.ou25_implied_odds is None
+
+
+def test_events_endpoint_fixture_prices_safely_via_price_match() -> None:
+    """/events 无盘口赛程直接喂 price_match() 必须零 TypeError/KeyError。"""
+    engine_root = Path(__file__).resolve().parents[1]
+    if not (engine_root / "data" / "fair_odds.db").exists():
+        pytest.skip("缺少本地 fair_odds.db 底库")
+
+    from src.engine_service import FairOddsPricingService
+
+    svc = FairOddsPricingService(engine_root / "data")
+    fx = ffb.parse_odds_api_events(_events_endpoint_payload(), "英超", now=bjt_now_naive(), horizon_days=3)[0]
+
+    out = svc.price_match(
+        league=fx.pool_code,
+        home_team=fx.home_team,
+        away_team=fx.away_team,
+        kickoff_time=fx.kickoff_time,
+        open_1x2=fx.had_odds,   # None
+        live_1x2=fx.had_odds,   # None
+        open_ah_line=None,
+        live_ah_line=None,
+        live_ah_odds=None,
+        hhad_line=fx.hhad_line,   # None
+        hhad_odds=fx.hhad_odds,   # None
+        hafu_odds=fx.hafu_odds,
+        ttg_odds=fx.ttg_odds,
+    )
+    assert len(out.fair_odds_1x2) == 3
+    assert all(o > 1.0 for o in out.fair_odds_1x2)
+
+
 def test_resolve_switches_to_odds_api_when_direct_gist_espn_all_empty(tmp_path: Path) -> None:
     def _blocked_direct():
         raise RuntimeError("567 Server Error")

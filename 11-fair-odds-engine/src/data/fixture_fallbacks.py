@@ -703,13 +703,17 @@ def fetch_espn_upcoming_fixtures(
                 headers={"User-Agent": UA, "Accept": "application/json"},
                 timeout=timeout_sec,
             )
-            resp.raise_for_status()
+            if resp.status_code != 200:
+                _log(f"Tier3a ESPN {slug}({comp_name})：HTTP {resp.status_code}，跳过")
+                return []
             payload = resp.json()
         except Exception as exc:
-            logger.info("海外兜底赛程源 %s 拉取失败（已跳过）: %s", slug, exc)
+            _log(f"Tier3a ESPN {slug}({comp_name})：请求异常: {_short_err(f'{type(exc).__name__}: {exc}')}")
             return []
+        raw_events = payload.get("events") if isinstance(payload, dict) else None
+        raw_count = len(raw_events) if isinstance(raw_events, list) else 0
         try:
-            return parse_espn_scoreboard(
+            parsed = parse_espn_scoreboard(
                 payload,
                 competition=comp_name,
                 league_slug=slug,
@@ -717,8 +721,10 @@ def fetch_espn_upcoming_fixtures(
                 horizon_days=float(days_ahead),
                 known_cn_teams=known_cn_teams,
             )
+            _log(f"Tier3a ESPN {slug}({comp_name})：HTTP 200，原始事件 {raw_count} 个，过滤后未来未开球 {len(parsed)} 场")
+            return parsed
         except Exception as exc:
-            logger.info("海外兜底赛程源 %s 解析失败（已跳过）: %s", slug, exc)
+            _log(f"Tier3a ESPN {slug}({comp_name})：解析异常（原始 {raw_count} 个）: {_short_err(f'{type(exc).__name__}: {exc}')}")
             return []
 
     collected: list[UpcomingFixture] = []
@@ -728,7 +734,7 @@ def fetch_espn_upcoming_fixtures(
             for batch in pool.map(_fetch_one, items):
                 collected.extend(batch)
     except Exception as exc:
-        logger.info("海外兜底赛程源并行拉取异常（降级为串行）: %s", exc)
+        _log(f"Tier3a ESPN：并行拉取异常（降级串行）: {_short_err(f'{type(exc).__name__}: {exc}')}")
         for item in items:
             collected.extend(_fetch_one(item))
 
@@ -788,10 +794,13 @@ def parse_odds_api_events(
     horizon_days: float = 3.0,
     known_cn_teams: set[str] | None = None,
 ) -> list[UpcomingFixture]:
-    """把 The Odds API `/sports/{key}/odds` 返回的事件列表映射为 UpcomingFixture。
+    """把 The Odds API 返回的事件列表映射为 UpcomingFixture。
 
-    The Odds API 返回的每个 event 自带 `bookmakers`（含 pinnacle 平博 h2h/spreads/totals），
-    这里直接提取平博 1X2 + 亚盘 + 大小球，比 ESPN 无盘口更优；队名同样经中英对齐。
+    兼容两种结构：
+    - **`/sports/{key}/events`（0 额度免费赛程接口）**：仅含 `id`/`home_team`/`away_team`/`commence_time`，
+      无 `bookmakers` 字段 → 所有盘口保持安全 `None`，由「定向刷新平博」按需补全。
+    - **`/sports/{key}/odds`（付费盘口接口）**：含 `bookmakers`，若存在则提取平博 1X2/大小球（仅当赔率 > 1.0）。
+    队名同样经中英对齐。
     """
     ref = now or bjt_now_naive()
     deadline = ref + timedelta(days=horizon_days)
@@ -818,7 +827,7 @@ def parse_odds_api_events(
         away_cn = align_team_name_to_cn(away_en, known_cn_teams)
         ev_id = str(ev.get("id") or "").strip() or f"{kickoff:%Y%m%d%H%M}_{home_cn}_{away_cn}"
 
-        # 提取平博盘口（pinnacle 优先，与 odds_autofill TheOddsAPIClient 一致）
+        # 盘口提取：/events 接口无 bookmakers → 全 None；/odds 接口有则提取（仅当赔率 > 1.0）
         # 严格区分：
         #   - h2h（3 项 1X2）→ had_odds（仅当 3 个赔率均 > 1.0 才赋值）
         #   - spreads（2 项亚盘让球）→ 不是体彩 3 项 HHAD，hhad_line/hhad_odds 必须保持 None
@@ -896,11 +905,15 @@ def fetch_odds_api_upcoming_fixtures(
     known_cn_teams: set[str] | None = None,
     sport_keys: list[str] | None = None,
 ) -> list[UpcomingFixture]:
-    """海外平博兜底源：调用 The Odds API `/sports/{key}/odds` 拉取未来未开球赛事（自带平博盘口）。
+    """海外平博兜底源：调用 The Odds API **0 额度免费赛程接口** `/sports/{key}/events` 拉取未来未开球赛事。
+
+    ⚠️ 额度止血：严禁请求收费的 `/sports/{key}/odds` 接口（每次扣 1 次 monthly quota）！
+    `/events` 接口不消耗任何 quota，仅返回赛程（队名/开球时间/联赛），盘口字段保持安全 `None`，
+    由用户手动点击「定向刷新平博」时才调用付费 `/odds` 补全盘口。
 
     - 复用 `odds_autofill.load_saved_odds_api_key` 读取已保存的 API Key（未配置则静默返回空，不抛错）；
     - 海外机房可直连 `api.the-odds-api.com`，与 ESPN 互为补充；
-    - 每个联赛一次请求，最多 11 个联赛 ≈ 11 次额度（作为兜底可接受）。
+    - 11 个联赛全部 0 额度消耗。
     """
     ref = now or bjt_now_naive()
     data_dir = Path(data_dir)
@@ -912,7 +925,7 @@ def fetch_odds_api_upcoming_fixtures(
         _log(f"海外平博OddsAPI：读取 API Key 失败: {_short_err(f'{type(exc).__name__}: {exc}')}")
         return []
     if not api_key:
-        _log("海外平博OddsAPI：未检测到已保存的 The Odds API Key，静默跳过（不消耗额度）")
+        _log("海外平博OddsAPI：未检测到已保存的 The Odds API Key，静默跳过")
         return []
 
     keys = list(sport_keys or ODDS_API_FALLBACK_SPORT_KEYS)
@@ -925,15 +938,13 @@ def fetch_odds_api_upcoming_fixtures(
 
     def _fetch_one(sk: str) -> list[UpcomingFixture]:
         comp = ODDS_API_SPORT_KEY_TO_COMP.get(sk, "海外赛事")
-        url = f"{base_url}/{sk}/odds"
+        # ⚠️ 0 额度免费赛程接口：/events（不是 /odds！）
+        url = f"{base_url}/{sk}/events"
         try:
             resp = requests.get(
                 url,
                 params={
                     "apiKey": api_key,
-                    "regions": "eu",
-                    "markets": "h2h,spreads,totals",
-                    "oddsFormat": "decimal",
                     "commenceTimeFrom": commence_from,
                     "commenceTimeTo": commence_to,
                 },
@@ -946,13 +957,16 @@ def fetch_odds_api_upcoming_fixtures(
             if resp.status_code == 429:
                 _log(f"海外平博OddsAPI {sk}：HTTP 429（额度用尽），跳过")
                 return []
-            resp.raise_for_status()
+            if resp.status_code != 200:
+                _log(f"海外平博OddsAPI {sk}：HTTP {resp.status_code}，跳过")
+                return []
             events = resp.json()
+            n_events = len(events) if isinstance(events, list) else 0
+            # /events 接口不消耗 quota，x-requests-remaining 不变；但仍记录用于诊断
             remaining = resp.headers.get("x-requests-remaining")
-            if remaining is not None:
-                _log(f"海外平博OddsAPI {sk}：HTTP 200，事件 {len(events) if isinstance(events, list) else 0} 个，剩余额度 {remaining}")
-            else:
-                _log(f"海外平博OddsAPI {sk}：HTTP 200，事件 {len(events) if isinstance(events, list) else 0} 个")
+            used = resp.headers.get("x-requests-used")
+            quota_note = f"，剩余额度 {remaining}（本次消耗 {used}）" if remaining is not None else ""
+            _log(f"海外平博OddsAPI {sk}(/events 0额度)：HTTP 200，事件 {n_events} 个{quota_note}")
             if not isinstance(events, list):
                 return []
             return parse_odds_api_events(events, comp, now=ref, horizon_days=float(days_ahead), known_cn_teams=known_cn_teams)

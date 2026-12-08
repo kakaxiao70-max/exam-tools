@@ -175,8 +175,8 @@ def get_pricing_service(_ver: int = 20, _sig: int = 0) -> FairOddsPricingService
     return FairOddsPricingService(ENGINE_ROOT / "data")
 
 
-@st.cache_data(ttl=180)
-def _cached_today_upcoming_payload(_ver: int = 22, _sig: int = 0) -> dict:
+@st.cache_data(ttl=1800)
+def _cached_today_upcoming_payload(_ver: int = 23, _sig: int = 0) -> dict:
     """以纯基础字典列表缓存今日全球实时待赛列表与本次生效的数据来源，彻底杜绝热重载后 dataclass Pickle 序列化报错。"""
     _svc = get_pricing_service(_sig=_SRC_SIG_HASH)
     _fixtures = _svc.fetch_today_upcoming(include_leisu=True)
