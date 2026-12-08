@@ -22,6 +22,12 @@ import numpy as np
 import pandas as pd
 
 from .backtest.bet_ledger import BetLedgerStore, _extract_fixture_uid_from_row
+from .data.fixture_fallbacks import (
+    SOURCE_DIRECT,
+    FixtureResolution,
+    fetch_espn_upcoming_fixtures,
+    resolve_upcoming_fixtures,
+)
 from .data.football_data_uk import EXTRA_NEW_LEAGUES, FootballDataUKLoader, canonical_team_name
 from .data.leisu_guide import (
     _teams_overlap,
@@ -193,6 +199,9 @@ class FairOddsPricingService:
         self._asof_replay_cache: dict[str, dict[str, Any]] = {}
         self._pooled_top5_ml: MLResidualCalibrator | None = None
         self._rt_collector = SportteryRealtimeCollector(timeout_sec=6, cache_dir=self.data_dir)
+        # 最近一次赛程拉取实际生效的数据来源（供看板大厅顶部状态提示展示）
+        self.last_fixture_source: str = SOURCE_DIRECT
+        self.last_fixture_source_note: str = ""
 
     def sync_realtime_global(self, days_back: int = 14) -> dict[str, int]:
         """实时同步刚完场的全球主流赛事比分并刷新今日待赛缓存。"""
@@ -440,23 +449,20 @@ class FairOddsPricingService:
         include_leisu: bool = True,
         hide_finished: bool = False,
     ) -> list[UpcomingFixture]:
-        """拉取并合并『体彩在售 + 雷速推荐页 + 近36小时本地保留池』焦点赛程。"""
-        st_list = self._rt_collector.fetch_today_upcoming(use_cache_first=use_cache_first)
-        if not include_leisu:
-            merged = st_list
-        else:
-            ls_list = fetch_leisu_guide_fixtures(cache_dir=self.data_dir, use_cache_first=use_cache_first)
-            known_teams: set[str] = set()
-            if "GLOBAL_CLUB" in self._fitted_leagues:
-                known_teams.update(self._fitted_leagues["GLOBAL_CLUB"]["teams"])
-            else:
-                try:
-                    known_teams.update(self.ensure_league_ready("GLOBAL_CLUB")["teams"])
-                except Exception:
-                    pass
-            merged = merge_sporttery_and_leisu(st_list, ls_list, known_db_teams=known_teams)
+        """拉取并合并『体彩在售 + 雷速推荐页 + 近36小时本地保留池』焦点赛程。
 
-        merged = self._merge_with_rolling_archive(merged, retention_hours=36.0)
+        赛程拉取链路已升级为『直连实时源 -> Gist 云端快照 -> 海外免封公开赛程源』三层兜底：
+        海外机房被 567/405 拦截时，仍能拿到未来未开球赛事，不再回退到全是完场的旧归档。
+        """
+        resolution = self.fetch_upcoming_resolution(use_cache_first=use_cache_first, include_leisu=include_leisu)
+        self.last_fixture_source = resolution.source
+        self.last_fixture_source_note = resolution.note
+
+        if resolution.use_rolling_archive:
+            merged = self._merge_with_rolling_archive(resolution.fixtures, retention_hours=36.0)
+        else:
+            # 海外兜底赛程源生效时：不读写国内滚动归档，避免英文队名/完场旧场次污染本地快照
+            merged = list(resolution.fixtures)
         if not use_cache_first and merged:
             try:
                 from .backtest.cloud_sync import push_live_fixtures_to_cloud
@@ -469,6 +475,47 @@ class FairOddsPricingService:
             now_bjt_naive = bjt_now_naive()
             return [f for f in merged if to_bjt_aware(f.kickoff_time).replace(tzinfo=None) >= now_bjt_naive]
         return merged
+
+    def fetch_upcoming_resolution(
+        self,
+        *,
+        use_cache_first: bool = True,
+        include_leisu: bool = True,
+    ) -> FixtureResolution:
+        """执行『直连 -> Gist 快照 -> 海外公开源』赛程兜底调度，并返回本次生效的数据来源。"""
+
+        def _direct_fetcher() -> list[UpcomingFixture]:
+            st_list = self._rt_collector.fetch_today_upcoming(use_cache_first=use_cache_first)
+            if not include_leisu:
+                return list(st_list)
+            ls_list = fetch_leisu_guide_fixtures(cache_dir=self.data_dir, use_cache_first=use_cache_first)
+            known_teams: set[str] = set()
+            if "GLOBAL_CLUB" in self._fitted_leagues:
+                known_teams.update(self._fitted_leagues["GLOBAL_CLUB"]["teams"])
+            else:
+                try:
+                    known_teams.update(self.ensure_league_ready("GLOBAL_CLUB")["teams"])
+                except Exception:
+                    pass
+            return merge_sporttery_and_leisu(st_list, ls_list, known_db_teams=known_teams)
+
+        return resolve_upcoming_fixtures(
+            self.data_dir,
+            _direct_fetcher,
+            espn_fetcher=self._fetch_espn_fallback_fixtures,
+        )
+
+    def _fetch_espn_fallback_fixtures(self) -> list[UpcomingFixture]:
+        """海外免封公开赛程源：优先复用已拟合库内的中文队名做精准对齐（不触发额外建模开销）。"""
+        known_teams: set[str] = set()
+        for pool_code in ("GLOBAL_CLUB", "GLOBAL_INTL"):
+            bundle = self._fitted_leagues.get(pool_code)
+            if bundle:
+                try:
+                    known_teams.update(bundle["teams"])
+                except Exception:
+                    continue
+        return fetch_espn_upcoming_fixtures(known_cn_teams=known_teams or None)
 
     def sync_league_data(
         self,

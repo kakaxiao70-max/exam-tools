@@ -60,6 +60,7 @@ _RELOAD_ORDER = (
     "src.models.dixon_coles",
     "src.data.sporttery_realtime",
     "src.data.leisu_guide",
+    "src.data.fixture_fallbacks",
     "src.data.odds_autofill",
     "src.data.understat_xg",
     "src.data.overseas_scores",
@@ -126,6 +127,7 @@ with _IMPORT_LOCK:
         save_odds_api_key,
     )
     from src.data.sporttery_realtime import MAINSTREAM_TOURNAMENT_CATEGORIES, UpcomingFixture  # noqa: E402
+    from src.data.fixture_fallbacks import SOURCE_DIRECT  # noqa: E402
     from src.data.squad_valuation import get_national_squad_value_meur  # noqa: E402
     from src.data.understat_xg import UnderstatXGClient  # noqa: E402
     from src.engine_service import (  # noqa: E402
@@ -174,17 +176,29 @@ def get_pricing_service(_ver: int = 20, _sig: int = 0) -> FairOddsPricingService
 
 
 @st.cache_data(ttl=180)
-def _cached_today_upcoming_dicts(_ver: int = 20, _sig: int = 0) -> list[dict]:
-    """以纯基础字典列表缓存今日全球实时待赛列表，彻底杜绝热重载后 dataclass Pickle 序列化报错。"""
-    return [asdict(f) for f in get_pricing_service(_sig=_SRC_SIG_HASH).fetch_today_upcoming(include_leisu=True)]
+def _cached_today_upcoming_payload(_ver: int = 21, _sig: int = 0) -> dict:
+    """以纯基础字典列表缓存今日全球实时待赛列表与本次生效的数据来源，彻底杜绝热重载后 dataclass Pickle 序列化报错。"""
+    _svc = get_pricing_service(_sig=_SRC_SIG_HASH)
+    _fixtures = _svc.fetch_today_upcoming(include_leisu=True)
+    return {
+        "fixtures": [asdict(f) for f in _fixtures],
+        "source": str(getattr(_svc, "last_fixture_source", "") or ""),
+        "note": str(getattr(_svc, "last_fixture_source_note", "") or ""),
+    }
 
 
 def cached_today_upcoming() -> list[UpcomingFixture]:
-    """缓存 3 分钟的今日全球实时待赛列表（中国体彩 + 雷速推荐页 + 近36h归档 + 半全场HAFU）。"""
-    return [UpcomingFixture(**row) for row in _cached_today_upcoming_dicts(_sig=_SRC_SIG_HASH)]
+    """缓存 3 分钟的今日全球实时待赛列表（体彩 + 雷速 + Gist 快照 + 海外兜底源 + 近36h归档 + 半全场HAFU）。"""
+    return [UpcomingFixture(**row) for row in _cached_today_upcoming_payload(_sig=_SRC_SIG_HASH).get("fixtures", [])]
 
 
-cached_today_upcoming.clear = _cached_today_upcoming_dicts.clear  # type: ignore[attr-defined]
+def cached_fixture_source_info() -> tuple[str, str]:
+    """返回本次赛程池实际生效的数据来源标签与补充说明（直连实时源 / Gist 云端快照 / 海外兜底赛程源）。"""
+    _payload = _cached_today_upcoming_payload(_sig=_SRC_SIG_HASH)
+    return str(_payload.get("source") or ""), str(_payload.get("note") or "")
+
+
+cached_today_upcoming.clear = _cached_today_upcoming_payload.clear  # type: ignore[attr-defined]
 
 
 def render_score_heatmap(matrix: np.ndarray, home_team: str, away_team: str) -> go.Figure:
@@ -477,6 +491,13 @@ with tab_live:
     )
 
     upcoming_list = cached_today_upcoming()
+    _fx_src, _fx_src_note = cached_fixture_source_info()
+    if _fx_src:
+        _fx_src_line = f"**赛程来源：{_fx_src}** ｜ {_fx_src_note}" if _fx_src_note else f"**赛程来源：{_fx_src}**"
+        if _fx_src == SOURCE_DIRECT:
+            st.caption(_fx_src_line)
+        else:
+            st.warning(_fx_src_line)
     if not upcoming_list:
         st.info("当前时段暂无待赛场次（或处于休赛日间隙），可前往右侧『单场精算定价与亚盘看盘』自由选择任意球队对阵分析。")
     else:
@@ -489,6 +510,7 @@ with tab_live:
         n_both = sum(1 for f in upcoming_list if f.source_tag == "体彩+雷速")
         n_sp_only = sum(1 for f in upcoming_list if f.source_tag == "体彩")
         n_leisu_extra = sum(1 for f in upcoming_list if f.source_tag == "雷速推荐")
+        n_cloud_extra = n_total - n_both - n_sp_only - n_leisu_extra
 
         odds_client_live = TheOddsAPIClient(ENGINE_ROOT / "data", api_key=odds_api_key)
 
@@ -497,8 +519,11 @@ with tab_live:
 
         flt_c1, flt_c2, flt_c3 = st.columns([1.15, 0.95, 1.25], vertical_alignment="bottom")
         with flt_c1:
+            _src_count_lbl = f"数据源范围（近1天半归档共 {n_total} 场：体彩 {n_both + n_sp_only} + 雷速多出 {n_leisu_extra}"
+            if n_cloud_extra > 0:
+                _src_count_lbl += f" + 云端/海外兜底 {n_cloud_extra}"
             src_mode = st.segmented_control(
-                f"数据源范围（近1天半归档共 {n_total} 场：体彩 {n_both + n_sp_only} + 雷速多出 {n_leisu_extra}）",
+                _src_count_lbl + "）",
                 options=["全部合并", "仅体彩有赔率场次", "雷速多出焦点场"],
                 default="全部合并",
             ) or "全部合并"
@@ -525,7 +550,7 @@ with tab_live:
             elif time_win_mode == "全部未开球":
                 if f_ko_bjt < now_bjt:
                     continue
-            if src_mode == "仅体彩有赔率场次" and f.source_tag == "雷速推荐":
+            if src_mode == "仅体彩有赔率场次" and f.source_tag in ("雷速推荐", "海外兜底"):
                 continue
             if src_mode == "雷速多出焦点场" and f.source_tag != "雷速推荐":
                 continue

@@ -1,0 +1,561 @@
+"""双层云端兜底赛程链路离线单元测试（Gist 快照 + 海外公开赛程源 + 直连失败自动切换）。
+
+覆盖：
+1. 赛程快照序列化/反序列化的安全空值与未来场次过滤；
+2. Gist 独立快照文件 `live_fixtures_snapshot.json` 的上行/下行，且绝不改动账本 JSON；
+3. 未配置 Gist 凭据时静默跳过（零网络请求）；
+4. 海外 ESPN scoreboard 解析（联赛代码映射、队名中英对齐、无盘口安全空值）；
+5. mock 体彩 567 / 雷速 405 失败后的『直连 -> Gist -> 海外源』自动切换；
+6. 引擎服务 `fetch_today_upcoming()` 在直连全挂时仍返回未来未开球赛事且不抛错。
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+import json
+from pathlib import Path
+import sys
+from typing import Any
+
+import pytest
+
+ENGINE_ROOT = Path(__file__).resolve().parents[1]
+if str(ENGINE_ROOT) not in sys.path:
+    sys.path.insert(0, str(ENGINE_ROOT))
+
+from src.data import fixture_fallbacks as ffb  # noqa: E402
+from src.data.schema import bjt_now_naive  # noqa: E402
+from src.data.sporttery_realtime import UpcomingFixture  # noqa: E402
+
+NOW = datetime(2026, 12, 8, 20, 0, 0)
+
+
+def _fixture(
+    home: str = "阿森纳",
+    away: str = "切尔西",
+    hours_ahead: float = 6.0,
+    competition: str = "英超",
+    source_tag: str = "体彩",
+    with_odds: bool = True,
+) -> UpcomingFixture:
+    return UpcomingFixture(
+        match_id=f"JC_{home}_{away}",
+        match_num_str="周二001",
+        competition=competition,
+        pool_code="GLOBAL_CLUB",
+        kickoff_time=NOW + timedelta(hours=hours_ahead),
+        home_team=home,
+        away_team=away,
+        home_rank="[英超1]",
+        away_rank="[英超3]",
+        had_odds=(1.85, 3.60, 4.20) if with_odds else None,
+        hhad_line=-0.5 if with_odds else None,
+        hhad_odds=(1.95, 3.40, 3.80) if with_odds else None,
+        ou25_implied_odds=(1.90, 1.95) if with_odds else None,
+        is_neutral_default=False,
+        source_tag=source_tag,
+        leisu_intel="主队核心中场伤停" if with_odds else "",
+        hafu_odds=None,
+        ttg_odds=None,
+    )
+
+
+# --------------------------------------------------------------------------------------
+# 1. 序列化 / 反序列化 / 未来场次过滤
+# --------------------------------------------------------------------------------------
+def test_fixture_dict_roundtrip_preserves_odds_and_intel() -> None:
+    fx = _fixture()
+    row = ffb.fixture_to_dict(fx)
+    restored = ffb.fixture_from_dict(row)
+
+    assert restored is not None
+    assert restored.home_team == fx.home_team
+    assert restored.away_team == fx.away_team
+    assert restored.kickoff_time == fx.kickoff_time
+    assert restored.had_odds == (1.85, 3.60, 4.20)
+    assert restored.hhad_line == -0.5
+    assert restored.hhad_odds == (1.95, 3.40, 3.80)
+    assert restored.ou25_implied_odds == (1.90, 1.95)
+    assert restored.leisu_intel == fx.leisu_intel
+    assert restored.pool_code == "GLOBAL_CLUB"
+
+
+def test_fixture_from_dict_tolerates_missing_odds_and_bad_kickoff() -> None:
+    # 无盘口字段（海外兜底源形态）：赔率必须为安全 None，绝不抛 KeyError / TypeError
+    minimal = ffb.fixture_from_dict(
+        {
+            "match_id": "ESPN_eng.1_401",
+            "match_num_str": "海外#0401",
+            "competition": "英超",
+            "kickoff_time": "2026-12-09T12:00:00",
+            "home_team": "阿森纳",
+            "away_team": "切尔西",
+            "source_tag": "海外兜底",
+        }
+    )
+    assert minimal is not None
+    assert minimal.had_odds is None
+    assert minimal.hhad_odds is None
+    assert minimal.hhad_line is None
+    assert minimal.ou25_implied_odds is None
+    assert minimal.hafu_odds is None
+    assert minimal.ttg_odds is None
+    assert minimal.pool_code == "GLOBAL_CLUB"
+
+    # 非法开球时间 / 缺队名：直接丢弃而不是抛异常
+    assert ffb.fixture_from_dict({"kickoff_time": "not-a-date", "home_team": "A", "away_team": "B"}) is None
+    assert ffb.fixture_from_dict({"kickoff_time": "2026-12-09T12:00:00", "home_team": "", "away_team": "B"}) is None
+    assert ffb.fixture_from_dict(None) is None  # type: ignore[arg-type]
+
+
+def test_filter_future_fixtures_excludes_finished_and_out_of_horizon() -> None:
+    past = _fixture(hours_ahead=-3.0)
+    soon = _fixture(hours_ahead=2.0)
+    too_far = _fixture(hours_ahead=24 * 10)
+
+    kept = ffb.filter_future_fixtures([past, soon, too_far], now=NOW, horizon_days=5)
+    assert kept == [soon]
+    assert ffb.has_future_fixtures([past], now=NOW) is False
+    assert ffb.has_future_fixtures([past, soon], now=NOW) is True
+
+
+def test_build_snapshot_payload_only_contains_future_fixtures() -> None:
+    payload = ffb.build_snapshot_payload([_fixture(hours_ahead=-5), _fixture(hours_ahead=4)], now=NOW)
+    assert payload["version"] == ffb.SNAPSHOT_VERSION
+    assert payload["count"] == 1
+    assert len(payload["fixtures"]) == 1
+    assert payload["fixtures"][0]["home_team"] == "阿森纳"
+
+    restored = ffb.parse_snapshot_payload(json.dumps(payload, ensure_ascii=False), now=NOW)
+    assert len(restored) == 1 and restored[0].home_team == "阿森纳"
+
+    # 兼容裸数组格式
+    bare = ffb.parse_snapshot_payload([ffb.fixture_to_dict(_fixture())], now=NOW)
+    assert len(bare) == 1
+    # 脏数据安全降级
+    assert ffb.parse_snapshot_payload("not-json", now=NOW) == []
+    assert ffb.parse_snapshot_payload(None, now=NOW) == []
+
+
+# --------------------------------------------------------------------------------------
+# 2. Gist 快照（独立文件，账本零改动）
+# --------------------------------------------------------------------------------------
+class _FakeResponse:
+    def __init__(self, status_code: int, payload: Any):
+        self.status_code = status_code
+        self._payload = payload
+        self.text = json.dumps(payload, ensure_ascii=False) if not isinstance(payload, str) else payload
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
+    def json(self) -> Any:
+        return self._payload
+
+
+class _FakeGistServer:
+    """最小可用的 GitHub Gist API 内存 Mock（get / patch）。"""
+
+    def __init__(self) -> None:
+        self.gists: dict[str, dict[str, Any]] = {}
+        self.patch_calls: list[dict[str, Any]] = []
+
+    def install(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        def fake_get(url: str, headers=None, timeout=10, **kwargs):
+            gid = url.rsplit("/", 1)[-1]
+            if gid not in self.gists:
+                return _FakeResponse(404, {"message": "Not Found"})
+            return _FakeResponse(200, self.gists[gid])
+
+        def fake_patch(url: str, headers=None, json=None, timeout=10, **kwargs):
+            gid = url.rsplit("/", 1)[-1]
+            if gid not in self.gists:
+                return _FakeResponse(404, {"message": "Not Found"})
+            payload = (json or {}).get("files") or {}
+            self.patch_calls.append(payload)
+            for k, v in payload.items():
+                self.gists[gid]["files"][k] = {"content": v["content"]}
+            return _FakeResponse(200, self.gists[gid])
+
+        monkeypatch.setattr("requests.get", fake_get)
+        monkeypatch.setattr("requests.patch", fake_patch)
+
+    def add_gist(self, gid: str, files: dict[str, str]) -> None:
+        self.gists[gid] = {
+            "id": gid,
+            "description": "fair-odds-engine-cloud-sync",
+            "files": {k: {"content": v} for k, v in files.items()},
+        }
+
+
+def _enable_gist(monkeypatch: pytest.MonkeyPatch, gist_id: str = "gid_test") -> None:
+    for key in ("FAIR_ODDS_GIST_TOKEN", "GITHUB_GIST_TOKEN", "FAIR_ODDS_GIST_ID", "GITHUB_GIST_ID"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("GITHUB_TOKEN", "ghp_test_token_123456")
+    monkeypatch.setenv("GITHUB_GIST_ID", gist_id)
+
+
+LEDGER_CONTENT = json.dumps(
+    {"version": 1, "updated_at": "2026-12-01T10:00:00", "bets": [{"match_key": "abc"}], "deleted_keys": {}},
+    ensure_ascii=False,
+    indent=2,
+)
+
+
+def test_push_snapshot_writes_separate_file_and_never_touches_ledger(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    server = _FakeGistServer()
+    server.install(monkeypatch)
+    _enable_gist(monkeypatch, "gid_test")
+    server.add_gist("gid_test", {"fair_odds_bet_ledger.json": LEDGER_CONTENT})
+
+    pushed = ffb.push_live_fixtures_snapshot(tmp_path, [_fixture(hours_ahead=5)], force=True, now=NOW)
+
+    assert pushed is True
+    files = server.gists["gid_test"]["files"]
+    # 账本文件字节级未变
+    assert files["fair_odds_bet_ledger.json"]["content"] == LEDGER_CONTENT
+    # 快照写入独立文件
+    assert ffb.SNAPSHOT_FILENAME in files
+    snap_obj = json.loads(files[ffb.SNAPSHOT_FILENAME]["content"])
+    assert snap_obj["count"] == 1 and snap_obj["fixtures"][0]["home_team"] == "阿森纳"
+    # 只 PATCH 了快照文件本身
+    assert server.patch_calls and all(list(call.keys()) == [ffb.SNAPSHOT_FILENAME] for call in server.patch_calls)
+
+
+def test_push_snapshot_skips_silently_without_credentials(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for key in ("FAIR_ODDS_GIST_TOKEN", "GITHUB_GIST_TOKEN", "GITHUB_TOKEN", "FAIR_ODDS_GIST_ID", "GITHUB_GIST_ID"):
+        monkeypatch.delenv(key, raising=False)
+
+    def _no_network(*args, **kwargs):  # pragma: no cover - 触发即失败
+        raise AssertionError("未配置 Gist 凭据时严禁发起任何网络请求")
+
+    monkeypatch.setattr("requests.get", _no_network)
+    monkeypatch.setattr("requests.patch", _no_network)
+
+    assert ffb.push_live_fixtures_snapshot(tmp_path, [_fixture()], force=True, now=NOW) is False
+    assert ffb.pull_live_fixtures_snapshot(tmp_path, now=NOW) == []
+
+
+def test_push_snapshot_skips_when_no_future_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    server = _FakeGistServer()
+    server.install(monkeypatch)
+    _enable_gist(monkeypatch, "gid_test")
+    server.add_gist("gid_test", {"fair_odds_bet_ledger.json": LEDGER_CONTENT})
+
+    assert ffb.push_live_fixtures_snapshot(tmp_path, [_fixture(hours_ahead=-4)], force=True, now=NOW) is False
+    assert server.patch_calls == []
+
+
+def test_pull_snapshot_returns_only_future_fixtures(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    server = _FakeGistServer()
+    server.install(monkeypatch)
+    _enable_gist(monkeypatch, "gid_test")
+    payload = ffb.build_snapshot_payload(
+        [_fixture(hours_ahead=8, home="利物浦"), _fixture(hours_ahead=-8, home="罗马")], now=NOW
+    )
+    server.add_gist(
+        "gid_test",
+        {
+            "fair_odds_bet_ledger.json": LEDGER_CONTENT,
+            ffb.SNAPSHOT_FILENAME: json.dumps(payload, ensure_ascii=False),
+        },
+    )
+
+    got = ffb.pull_live_fixtures_snapshot(tmp_path, now=NOW)
+    assert [f.home_team for f in got] == ["利物浦"]
+    assert got[0].had_odds == (1.85, 3.60, 4.20)
+
+
+def test_pull_snapshot_returns_empty_on_http_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _enable_gist(monkeypatch, "gid_missing")
+
+    def fake_get(url: str, headers=None, timeout=10, **kwargs):
+        return _FakeResponse(500, {"message": "boom"})
+
+    monkeypatch.setattr("requests.get", fake_get)
+    assert ffb.pull_live_fixtures_snapshot(tmp_path, now=NOW) == []
+
+
+# --------------------------------------------------------------------------------------
+# 3. 海外 ESPN 公开赛程源解析
+# --------------------------------------------------------------------------------------
+def _espn_payload() -> dict[str, Any]:
+    def _event(ev_id: str, date: str, state: str, home: str, away: str, completed: bool = False) -> dict[str, Any]:
+        return {
+            "id": ev_id,
+            "date": date,
+            "status": {"type": {"state": state, "completed": completed}},
+            "competitions": [
+                {
+                    "competitors": [
+                        {"homeAway": "home", "team": {"displayName": home}},
+                        {"homeAway": "away", "team": {"displayName": away}},
+                    ]
+                }
+            ],
+        }
+
+    return {
+        "events": [
+            _event("401", "2026-12-09T20:00Z", "pre", "Arsenal", "Chelsea"),
+            _event("402", "2026-12-10T19:30Z", "pre", "Real Madrid", "Barcelona"),
+            _event("403", "2026-12-08T11:00Z", "post", "Liverpool", "Everton", completed=True),
+            _event("404", "2026-12-30T20:00Z", "pre", "Bayern Munich", "Dortmund"),
+        ]
+    }
+
+
+def test_parse_espn_scoreboard_maps_pool_code_and_keeps_safe_empty_odds() -> None:
+    got = ffb.parse_espn_scoreboard(
+        _espn_payload(), competition="英超", league_slug="eng.1", now=NOW, horizon_days=3
+    )
+
+    # 只保留未来 3 天未开球赛事（已完场 403 与超窗 404 均被剔除）
+    assert [f.match_id for f in got] == ["ESPN_eng.1_401", "ESPN_eng.1_402"]
+    first = got[0]
+    assert first.competition == "英超"
+    assert first.pool_code == "GLOBAL_CLUB"
+    assert first.home_team == "阿森纳"  # 英文队名自动对齐体彩/库内中文名
+    assert first.away_team == "切尔西"
+    assert first.kickoff_time == datetime(2026, 12, 10, 4, 0, 0)  # UTC 20:00 -> 北京 04:00
+    assert first.had_odds is None and first.hhad_odds is None and first.ou25_implied_odds is None
+    assert first.source_tag == "海外兜底"
+    assert first.hafu_odds is None and first.ttg_odds is None
+
+    # 欧冠：pool_code 依旧按统一路由规则
+    ucl = ffb.parse_espn_scoreboard(
+        _espn_payload(), competition="欧冠", league_slug="uefa.champions", now=NOW, horizon_days=3
+    )
+    assert ucl and all(f.pool_code == "GLOBAL_CLUB" for f in ucl)
+
+
+def test_parse_espn_scoreboard_tolerates_garbage() -> None:
+    assert ffb.parse_espn_scoreboard({}, "英超", "eng.1", now=NOW) == []
+    assert ffb.parse_espn_scoreboard({"events": [None, 1, "x", {}]}, "英超", "eng.1", now=NOW) == []
+    bad = {"events": [{"id": "9", "date": "bad-date", "status": {"type": {"state": "pre"}}, "competitions": [{"competitors": [{"homeAway": "home", "team": {"displayName": "A"}}, {"homeAway": "away", "team": {"displayName": "B"}}]}]}]}
+    assert ffb.parse_espn_scoreboard(bad, "英超", "eng.1", now=NOW) == []
+
+
+def test_align_team_name_to_cn_falls_back_to_original_english() -> None:
+    assert ffb.align_team_name_to_cn("Arsenal") == "阿森纳"
+    assert ffb.align_team_name_to_cn("曼彻斯特城") == "曼彻斯特城"  # 已是中文原样返回
+    assert ffb.align_team_name_to_cn("Some Unknown Village FC") == "Some Unknown Village FC"
+
+
+def test_fetch_espn_upcoming_fixtures_survives_all_request_failures(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _boom(*args, **kwargs):
+        raise RuntimeError("567 Server Error")
+
+    monkeypatch.setattr("requests.get", _boom)
+    assert ffb.fetch_espn_upcoming_fixtures(now=NOW, league_slugs={"eng.1": "英超"}) == []
+
+
+def test_fetch_espn_upcoming_fixtures_parses_mocked_response(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _Ok:
+        status_code = 200
+
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> Any:
+            return _espn_payload()
+
+    monkeypatch.setattr("requests.get", lambda *a, **k: _Ok())
+    got = ffb.fetch_espn_upcoming_fixtures(now=NOW, league_slugs={"eng.1": "英超"})
+    assert {f.home_team for f in got} == {"阿森纳", "皇家马德里"}
+
+
+# --------------------------------------------------------------------------------------
+# 4. 兜底调度：直连 567/405 失败后自动切换
+# --------------------------------------------------------------------------------------
+def test_resolve_prefers_direct_and_pushes_snapshot(tmp_path: Path) -> None:
+    pushed: list[int] = []
+    calls: list[str] = []
+
+    def _pusher(_data_dir, fixtures, **kwargs):
+        pushed.append(len(list(fixtures)))
+        return True
+
+    def _puller(*args, **kwargs):  # pragma: no cover - 不应被调用
+        calls.append("gist")
+        return []
+
+    def _espn(**kwargs):  # pragma: no cover - 不应被调用
+        calls.append("espn")
+        return []
+
+    direct = [_fixture(hours_ahead=6), _fixture(hours_ahead=-2, home="罗马")]
+    res = ffb.resolve_upcoming_fixtures(
+        tmp_path,
+        lambda: direct,
+        now=NOW,
+        snapshot_pusher=_pusher,
+        snapshot_puller=_puller,
+        espn_fetcher=_espn,
+    )
+
+    assert res.source == ffb.SOURCE_DIRECT
+    assert res.future_count == 1
+    assert res.use_rolling_archive is True
+    assert pushed == [1]  # 只把未来场次写入快照
+    assert calls == []  # 直连成功时绝不触发任何兜底源
+
+
+def test_resolve_switches_to_gist_snapshot_on_567_405(tmp_path: Path) -> None:
+    def _blocked_direct():
+        raise RuntimeError("567 Server Error: https://webapi.sporttery.cn/... ; 405 Client Error: Not Allowed https://www.leisu.com/guide")
+
+    espn_calls: list[str] = []
+
+    def _espn(**kwargs):  # pragma: no cover - 不应被调用
+        espn_calls.append("espn")
+        return []
+
+    res = ffb.resolve_upcoming_fixtures(
+        tmp_path,
+        _blocked_direct,
+        now=NOW,
+        snapshot_puller=lambda *a, **k: [_fixture(hours_ahead=7)],
+        espn_fetcher=_espn,
+    )
+
+    assert res.source == ffb.SOURCE_GIST
+    assert res.snapshot_used is True and res.espn_used is False
+    assert res.future_count == 1
+    assert len(res.fixtures) == 1 and res.fixtures[0].home_team == "阿森纳"
+    assert "567" in res.note
+    assert espn_calls == []
+
+
+def test_resolve_switches_to_espn_when_direct_and_gist_both_empty(tmp_path: Path) -> None:
+    def _blocked_direct():
+        raise RuntimeError("405 Client Error: Not Allowed for url: https://www.leisu.com/guide")
+
+    res = ffb.resolve_upcoming_fixtures(
+        tmp_path,
+        _blocked_direct,
+        now=NOW,
+        snapshot_puller=lambda *a, **k: [],
+        espn_fetcher=lambda **k: [
+            ffb.parse_espn_scoreboard(_espn_payload(), "英超", "eng.1", now=NOW, horizon_days=3)[0]
+        ],
+    )
+
+    assert res.source == ffb.SOURCE_ESPN
+    assert res.espn_used is True
+    assert res.use_rolling_archive is False  # 海外源不读写本地国内滚动归档
+    assert res.future_count == 1
+    assert res.fixtures[0].had_odds is None
+
+
+def test_resolve_never_raises_when_all_sources_fail(tmp_path: Path) -> None:
+    def _boom(*args, **kwargs):
+        raise RuntimeError("network down")
+
+    res = ffb.resolve_upcoming_fixtures(
+        tmp_path,
+        _boom,
+        now=NOW,
+        snapshot_puller=_boom,
+        espn_fetcher=_boom,
+    )
+
+    assert res.source == ffb.SOURCE_ARCHIVE
+    assert res.fixtures == []
+    assert res.future_count == 0
+    assert "network down" in res.note
+
+
+# --------------------------------------------------------------------------------------
+# 5. 引擎服务集成：直连全挂时仍返回未来未开球赛事
+# --------------------------------------------------------------------------------------
+def test_engine_service_falls_back_to_espn_and_reports_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from src import engine_service as es
+
+    svc = es.FairOddsPricingService(tmp_path)
+
+    def _blocked(*args, **kwargs):
+        raise RuntimeError("567 Server Error")
+
+    monkeypatch.setattr(svc._rt_collector, "fetch_today_upcoming", _blocked)
+    monkeypatch.setattr(es, "fetch_leisu_guide_fixtures", _blocked)
+    monkeypatch.setattr(ffb, "pull_live_fixtures_snapshot", lambda *a, **k: [])
+    monkeypatch.setattr(
+        svc,
+        "_fetch_espn_fallback_fixtures",
+        lambda: [ffb.parse_espn_scoreboard(_espn_payload(), "英超", "eng.1", now=bjt_now_naive(), horizon_days=3)[0]],
+    )
+
+    got = svc.fetch_today_upcoming(use_cache_first=True, include_leisu=True)
+
+    assert got, "直连被 567/405 拦截时仍必须返回海外兜底赛程"
+    assert svc.last_fixture_source == ffb.SOURCE_ESPN
+    assert all(f.kickoff_time > bjt_now_naive() for f in got)
+    assert not (tmp_path / "raw_live" / "rolling_fixtures_archive.json").exists()  # 海外源不污染归档
+
+
+def test_espn_fixture_prices_safely_without_sporttery_odds() -> None:
+    """海外兜底赛程无任何体彩盘口时，`price_match()` 必须正常运行（绝不 TypeError / KeyError）。"""
+    from src.engine_service import FairOddsPricingService
+
+    engine_root = Path(__file__).resolve().parents[1]
+    if not (engine_root / "data" / "fair_odds.db").exists():
+        pytest.skip("缺少本地 fair_odds.db 底库")
+
+    svc = FairOddsPricingService(engine_root / "data")
+    fx = ffb.parse_espn_scoreboard(
+        _espn_payload(), competition="英超", league_slug="eng.1", now=bjt_now_naive(), horizon_days=3
+    )[0]
+
+    # 完全复刻 app.py 大厅的调用方式（无盘口时所有赔率参数均为 None）
+    out = svc.price_match(
+        league=fx.pool_code,
+        home_team=fx.home_team,
+        away_team=fx.away_team,
+        neutral_venue=fx.is_neutral_default,
+        home_rank_tag=fx.home_rank,
+        away_rank_tag=fx.away_rank,
+        hhad_line=fx.hhad_line,
+        hhad_odds=fx.hhad_odds,
+        hafu_odds=fx.hafu_odds,
+        ttg_odds=fx.ttg_odds,
+        kickoff_time=fx.kickoff_time,
+        open_1x2=fx.had_odds,
+        live_1x2=fx.had_odds,
+        open_ah_line=None,
+        live_ah_line=None,
+        live_ah_odds=None,
+        live_ou_line=None,
+        live_ou_odds=None,
+    )
+
+    assert len(out.fair_odds_1x2) == 3
+    assert all(o > 1.0 for o in out.fair_odds_1x2)
+    assert abs(sum(out.final_probs_1x2) - 1.0) < 1e-9
+
+
+def test_engine_service_uses_gist_snapshot_when_direct_blocked(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from src import engine_service as es
+
+    svc = es.FairOddsPricingService(tmp_path)
+
+    def _blocked(*args, **kwargs):
+        raise RuntimeError("405 Client Error: Not Allowed")
+
+    monkeypatch.setattr(svc._rt_collector, "fetch_today_upcoming", _blocked)
+    monkeypatch.setattr(es, "fetch_leisu_guide_fixtures", _blocked)
+    monkeypatch.setattr(
+        ffb,
+        "pull_live_fixtures_snapshot",
+        lambda *a, **k: [_fixture(hours_ahead=9, home="利物浦", away="埃弗顿")],
+    )
+    monkeypatch.setattr(svc, "_fetch_espn_fallback_fixtures", lambda: [])
+
+    got = svc.fetch_today_upcoming(use_cache_first=True, include_leisu=True)
+
+    assert [f.home_team for f in got] == ["利物浦"]
+    assert svc.last_fixture_source == ffb.SOURCE_GIST
+    assert got[0].had_odds == (1.85, 3.60, 4.20)
