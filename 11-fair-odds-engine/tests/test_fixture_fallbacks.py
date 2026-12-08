@@ -461,6 +461,7 @@ def test_resolve_never_raises_when_all_sources_fail(tmp_path: Path) -> None:
         now=NOW,
         snapshot_puller=_boom,
         espn_fetcher=_boom,
+        odds_api_fetcher=_boom,
     )
 
     assert res.source == ffb.SOURCE_ARCHIVE
@@ -559,3 +560,146 @@ def test_engine_service_uses_gist_snapshot_when_direct_blocked(tmp_path: Path, m
     assert [f.home_team for f in got] == ["利物浦"]
     assert svc.last_fixture_source == ffb.SOURCE_GIST
     assert got[0].had_odds == (1.85, 3.60, 4.20)
+
+
+# --------------------------------------------------------------------------------------
+# 6. 海外平博 The Odds API 兜底源 + 降级链路诊断
+# --------------------------------------------------------------------------------------
+def _odds_api_event(
+    home: str = "Arsenal",
+    away: str = "Chelsea",
+    hours_ahead: float = 10.0,
+    with_pinnacle: bool = True,
+) -> dict[str, Any]:
+    """构造一个 The Odds API `/sports/{key}/odds` 风格的事件。"""
+    from datetime import timezone
+
+    ct = (NOW + timedelta(hours=hours_ahead)).astimezone(timezone.utc)
+    ev: dict[str, Any] = {
+        "id": "ev_001",
+        "home_team": home,
+        "away_team": away,
+        "commence_time": ct.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }
+    if with_pinnacle:
+        ev["bookmakers"] = [
+            {
+                "key": "pinnacle",
+                "title": "Pinnacle",
+                "markets": [
+                    {
+                        "key": "h2h",
+                        "outcomes": [
+                            {"name": home, "price": 2.15},
+                            {"name": "Draw", "price": 3.40},
+                            {"name": away, "price": 3.25},
+                        ],
+                    },
+                    {
+                        "key": "spreads",
+                        "outcomes": [
+                            {"name": home, "price": 1.95, "point": -0.5},
+                            {"name": away, "price": 1.90, "point": 0.5},
+                        ],
+                    },
+                    {
+                        "key": "totals",
+                        "outcomes": [
+                            {"name": "Over", "price": 1.88, "point": 2.5},
+                            {"name": "Under", "price": 1.92, "point": 2.5},
+                        ],
+                    },
+                ],
+            }
+        ]
+    else:
+        ev["bookmakers"] = []
+    return ev
+
+
+def test_parse_odds_api_events_maps_pinnacle_odds_to_cn() -> None:
+    got = ffb.parse_odds_api_events([_odds_api_event()], "英超", now=NOW, horizon_days=3)
+
+    assert len(got) == 1
+    fx = got[0]
+    assert fx.home_team == "阿森纳"  # 英文队名自动对齐中文
+    assert fx.away_team == "切尔西"
+    assert fx.competition == "英超"
+    assert fx.pool_code == "GLOBAL_CLUB"
+    assert fx.source_tag == "海外兜底"
+    # 平博盘口必须被正确提取
+    assert fx.had_odds == (2.15, 3.40, 3.25)
+    assert fx.hhad_line == -0.5
+    assert fx.hhad_odds == (1.95, 1.90)
+    assert fx.ou25_implied_odds == (1.88, 1.92)
+
+
+def test_parse_odds_api_events_tolerates_missing_bookmakers() -> None:
+    got = ffb.parse_odds_api_events([_odds_api_event(with_pinnacle=False)], "英超", now=NOW, horizon_days=3)
+    assert len(got) == 1
+    assert got[0].had_odds is None
+    assert got[0].hhad_line is None
+
+
+def test_fetch_odds_api_skips_silently_without_api_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def _no_network(*args, **kwargs):  # pragma: no cover - 触发即失败
+        raise AssertionError("未配置 API Key 时严禁发起任何网络请求")
+
+    monkeypatch.setattr("requests.get", _no_network)
+    # tmp_path 下无 odds_api_key.json
+    assert ffb.fetch_odds_api_upcoming_fixtures(tmp_path, now=NOW) == []
+
+
+def test_resolve_switches_to_odds_api_when_direct_gist_espn_all_empty(tmp_path: Path) -> None:
+    def _blocked_direct():
+        raise RuntimeError("567 Server Error")
+
+    res = ffb.resolve_upcoming_fixtures(
+        tmp_path,
+        _blocked_direct,
+        now=NOW,
+        snapshot_puller=lambda *a, **k: [],
+        espn_fetcher=lambda **k: [],
+        odds_api_fetcher=lambda *a, **k: ffb.parse_odds_api_events([_odds_api_event()], "英超", now=NOW, horizon_days=3),
+    )
+
+    assert res.source == ffb.SOURCE_ODDS_API
+    assert res.odds_api_used is True
+    assert res.espn_used is False
+    assert res.use_rolling_archive is False  # 海外平博源也不读写本地国内滚动归档
+    assert res.future_count == 1
+    assert res.fixtures[0].had_odds == (2.15, 3.40, 3.25)  # 自带平博盘口
+
+
+def test_resolve_tier_diagnostic_records_full_degradation_chain(tmp_path: Path) -> None:
+    """无论最终是否 0 场，tier_diagnostic 都必须记录完整降级链路。"""
+    res = ffb.resolve_upcoming_fixtures(
+        tmp_path,
+        lambda: [_fixture(hours_ahead=-5)],  # 直连全完场
+        now=NOW,
+        snapshot_puller=lambda *a, **k: [],  # Gist 无快照
+        espn_fetcher=lambda **k: [],  # ESPN 无赛事
+        odds_api_fetcher=lambda *a, **k: [],  # Odds API 无赛事
+    )
+
+    assert res.source == ffb.SOURCE_ARCHIVE
+    assert res.future_count == 0
+    diag = res.tier_diagnostic
+    # 必须按顺序记录每一层
+    assert "直连(总1/未来0场)" in diag
+    assert "Gist快照(未来0场)" in diag
+    assert "ESPN(未来0场)" in diag
+    assert "OddsAPI(未来0场)" in diag
+
+
+def test_resolve_direct_success_also_records_tier_diagnostic(tmp_path: Path) -> None:
+    res = ffb.resolve_upcoming_fixtures(
+        tmp_path,
+        lambda: [_fixture(hours_ahead=6), _fixture(hours_ahead=-2)],
+        now=NOW,
+        snapshot_puller=lambda *a, **k: [],
+        espn_fetcher=lambda **k: [],
+        odds_api_fetcher=lambda *a, **k: [],
+    )
+    assert res.source == ffb.SOURCE_DIRECT
+    assert "直连(总2/未来1场)" in res.tier_diagnostic

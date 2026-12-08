@@ -50,7 +50,21 @@ ESPN_SCOREBOARD_API = "https://site.api.espn.com/apis/site/v2/sports/soccer/{slu
 SOURCE_DIRECT = "直连实时源"
 SOURCE_GIST = "Gist 云端快照"
 SOURCE_ESPN = "海外兜底赛程源"
+SOURCE_ODDS_API = "海外平博兜底源"
 SOURCE_ARCHIVE = "本地归档兜底"
+
+
+def _log(msg: str) -> None:
+    """同时输出到 stdout（Streamlit Cloud 控制台可见）与 logging（本机文件日志可见）。
+
+    Streamlit Community Cloud 默认只捕获 stdout/stderr，Python `logging` 不配 handler 时静默，
+    这是上次线上「没有任何兜底日志输出」的根因——这里强制 print 确保每一层都能在控制台看到。
+    """
+    print(f"[fixture_fallback] {msg}", flush=True)
+    try:
+        logger.info(msg)
+    except Exception:
+        pass
 
 # ESPN 公开赛程源覆盖的主流联赛（slug -> 项目统一赛事代码）
 ESPN_LEAGUE_SLUGS: dict[str, str] = {
@@ -733,7 +747,230 @@ def fetch_espn_upcoming_fixtures(
 
 
 # --------------------------------------------------------------------------------------
-# 双层兜底调度器（直连 -> Gist 快照 -> 海外公开源）
+# 海外平博兜底源（The Odds API：与 ESPN 互为补充，且自带平博盘口）
+# --------------------------------------------------------------------------------------
+# 主力联赛 sport_key 列表（与 odds_autofill SPORT_KEY_MAP 对齐，仅取未来 3 天有赛事的主流联赛）
+ODDS_API_FALLBACK_SPORT_KEYS: list[str] = [
+    "soccer_uefa_champs_league",
+    "soccer_uefa_europa_league",
+    "soccer_uefa_europa_conference_league",
+    "soccer_epl",
+    "soccer_spain_la_liga",
+    "soccer_germany_bundesliga",
+    "soccer_italy_serie_a",
+    "soccer_france_ligue_one",
+    "soccer_efl_champ",
+    "soccer_netherlands_eredivisie",
+    "soccer_portugal_primeira_liga",
+]
+
+# sport_key -> 项目统一赛事代码（用于 UpcomingFixture.competition）
+ODDS_API_SPORT_KEY_TO_COMP: dict[str, str] = {
+    "soccer_uefa_champs_league": "欧冠",
+    "soccer_uefa_europa_league": "欧罗巴",
+    "soccer_uefa_europa_conference_league": "欧协联",
+    "soccer_epl": "英超",
+    "soccer_spain_la_liga": "西甲",
+    "soccer_germany_bundesliga": "德甲",
+    "soccer_italy_serie_a": "意甲",
+    "soccer_france_ligue_one": "法甲",
+    "soccer_efl_champ": "英冠",
+    "soccer_netherlands_eredivisie": "荷甲",
+    "soccer_portugal_primeira_liga": "葡超",
+}
+
+
+def parse_odds_api_events(
+    events: list[dict[str, Any]],
+    competition: str,
+    *,
+    now: datetime | None = None,
+    horizon_days: float = 3.0,
+    known_cn_teams: set[str] | None = None,
+) -> list[UpcomingFixture]:
+    """把 The Odds API `/sports/{key}/odds` 返回的事件列表映射为 UpcomingFixture。
+
+    The Odds API 返回的每个 event 自带 `bookmakers`（含 pinnacle 平博 h2h/spreads/totals），
+    这里直接提取平博 1X2 + 亚盘 + 大小球，比 ESPN 无盘口更优；队名同样经中英对齐。
+    """
+    ref = now or bjt_now_naive()
+    deadline = ref + timedelta(days=horizon_days)
+    out: list[UpcomingFixture] = []
+
+    for ev in events or []:
+        if not isinstance(ev, dict):
+            continue
+        home_en = str(ev.get("home_team") or "").strip()
+        away_en = str(ev.get("away_team") or "").strip()
+        if not home_en or not away_en:
+            continue
+        raw_ct = str(ev.get("commence_time") or "").strip()
+        if not raw_ct:
+            continue
+        try:
+            kickoff = to_bjt_aware(datetime.fromisoformat(raw_ct.replace("Z", "+00:00"))).replace(tzinfo=None)
+        except (ValueError, TypeError):
+            continue
+        if kickoff < ref or kickoff > deadline:
+            continue
+
+        home_cn = align_team_name_to_cn(home_en, known_cn_teams)
+        away_cn = align_team_name_to_cn(away_en, known_cn_teams)
+        ev_id = str(ev.get("id") or "").strip() or f"{kickoff:%Y%m%d%H%M}_{home_cn}_{away_cn}"
+
+        # 提取平博盘口（pinnacle 优先，与 odds_autofill TheOddsAPIClient 一致）
+        had_odds = hhad_line = hhad_odds = ou25_implied = None
+        bms_by_key = {str(b.get("key", "")): b for b in (ev.get("bookmakers") or [])}
+        chosen_bm = None
+        for bk in ("pinnacle", "onexbet", "betfair_ex_eu", "marathonbet", "williamhill", "unibet_eu"):
+            if bk in bms_by_key:
+                chosen_bm = bms_by_key[bk]
+                break
+        if chosen_bm is None and bms_by_key:
+            chosen_bm = next(iter(bms_by_key.values()))
+        if chosen_bm:
+            for mkt in chosen_bm.get("markets") or []:
+                m_key = mkt.get("key")
+                outcomes = mkt.get("outcomes") or []
+                if m_key == "h2h":
+                    oh = next((float(o["price"]) for o in outcomes if o.get("name") == home_en and o.get("price")), None)
+                    oa = next((float(o["price"]) for o in outcomes if o.get("name") == away_en and o.get("price")), None)
+                    od = next((float(o["price"]) for o in outcomes if str(o.get("name", "")).lower() == "draw" and o.get("price")), None)
+                    if oh and od and oa:
+                        had_odds = (round(oh, 2), round(od, 2), round(oa, 2))
+                elif m_key == "spreads":
+                    h_out = next((o for o in outcomes if o.get("name") == home_en), None)
+                    a_out = next((o for o in outcomes if o.get("name") == away_en), None)
+                    if h_out and a_out and "point" in h_out:
+                        try:
+                            hhad_line = round(float(h_out["point"]), 2)
+                            hhad_odds = (round(float(h_out["price"]), 2), round(float(a_out["price"]), 2))
+                        except (ValueError, KeyError, TypeError):
+                            pass
+                elif m_key == "totals":
+                    o_out = next((o for o in outcomes if str(o.get("name", "")).lower() == "over"), None)
+                    u_out = next((o for o in outcomes if str(o.get("name", "")).lower() == "under"), None)
+                    if o_out and u_out and "point" in o_out:
+                        try:
+                            ou25_implied = (round(float(o_out["price"]), 2), round(float(u_out["price"]), 2))
+                        except (ValueError, KeyError, TypeError):
+                            pass
+
+        out.append(
+            UpcomingFixture(
+                match_id=f"ODDSAPI_{ev_id}",
+                match_num_str=f"平博#{ev_id[-4:]}",
+                competition=competition,
+                pool_code=pool_for_competition(competition),
+                kickoff_time=kickoff,
+                home_team=home_cn,
+                away_team=away_cn,
+                home_rank="",
+                away_rank="",
+                had_odds=had_odds,
+                hhad_line=hhad_line,
+                hhad_odds=hhad_odds,
+                ou25_implied_odds=ou25_implied,
+                is_neutral_default=(competition in DEFAULT_NEUTRAL_COMPETITIONS),
+                source_tag="海外兜底",
+                leisu_intel="",
+                hafu_odds=None,
+                ttg_odds=None,
+            )
+        )
+
+    out.sort(key=lambda f: (f.kickoff_time, f.match_num_str))
+    return out
+
+
+def fetch_odds_api_upcoming_fixtures(
+    data_dir: str | Path,
+    *,
+    days_ahead: int = 3,
+    timeout_sec: float = 12.0,
+    now: datetime | None = None,
+    known_cn_teams: set[str] | None = None,
+    sport_keys: list[str] | None = None,
+) -> list[UpcomingFixture]:
+    """海外平博兜底源：调用 The Odds API `/sports/{key}/odds` 拉取未来未开球赛事（自带平博盘口）。
+
+    - 复用 `odds_autofill.load_saved_odds_api_key` 读取已保存的 API Key（未配置则静默返回空，不抛错）；
+    - 海外机房可直连 `api.the-odds-api.com`，与 ESPN 互为补充；
+    - 每个联赛一次请求，最多 11 个联赛 ≈ 11 次额度（作为兜底可接受）。
+    """
+    ref = now or bjt_now_naive()
+    data_dir = Path(data_dir)
+    try:
+        from .odds_autofill import load_saved_odds_api_key
+
+        api_key = (load_saved_odds_api_key(data_dir) or "").strip()
+    except Exception as exc:
+        _log(f"海外平博OddsAPI：读取 API Key 失败: {_short_err(f'{type(exc).__name__}: {exc}')}")
+        return []
+    if not api_key:
+        _log("海外平博OddsAPI：未检测到已保存的 The Odds API Key，静默跳过（不消耗额度）")
+        return []
+
+    keys = list(sport_keys or ODDS_API_FALLBACK_SPORT_KEYS)
+    if not keys:
+        return []
+
+    commence_from = ref.strftime("%Y-%m-%dT%H:%M:%SZ")
+    commence_to = (ref + timedelta(days=max(1, days_ahead))).strftime("%Y-%m-%dT%H:%M:%SZ")
+    base_url = "https://api.the-odds-api.com/v4/sports"
+
+    def _fetch_one(sk: str) -> list[UpcomingFixture]:
+        comp = ODDS_API_SPORT_KEY_TO_COMP.get(sk, "海外赛事")
+        url = f"{base_url}/{sk}/odds"
+        try:
+            resp = requests.get(
+                url,
+                params={
+                    "apiKey": api_key,
+                    "regions": "eu",
+                    "markets": "h2h,spreads,totals",
+                    "oddsFormat": "decimal",
+                    "commenceTimeFrom": commence_from,
+                    "commenceTimeTo": commence_to,
+                },
+                headers={"User-Agent": UA, "Accept": "application/json"},
+                timeout=timeout_sec,
+            )
+            if resp.status_code == 401:
+                _log(f"海外平博OddsAPI {sk}：HTTP 401（Key 无效），跳过")
+                return []
+            if resp.status_code == 429:
+                _log(f"海外平博OddsAPI {sk}：HTTP 429（额度用尽），跳过")
+                return []
+            resp.raise_for_status()
+            events = resp.json()
+            remaining = resp.headers.get("x-requests-remaining")
+            if remaining is not None:
+                _log(f"海外平博OddsAPI {sk}：HTTP 200，事件 {len(events) if isinstance(events, list) else 0} 个，剩余额度 {remaining}")
+            else:
+                _log(f"海外平博OddsAPI {sk}：HTTP 200，事件 {len(events) if isinstance(events, list) else 0} 个")
+            if not isinstance(events, list):
+                return []
+            return parse_odds_api_events(events, comp, now=ref, horizon_days=float(days_ahead), known_cn_teams=known_cn_teams)
+        except Exception as exc:
+            _log(f"海外平博OddsAPI {sk}：拉取失败: {_short_err(f'{type(exc).__name__}: {exc}')}")
+            return []
+
+    collected: list[UpcomingFixture] = []
+    try:
+        with ThreadPoolExecutor(max_workers=min(5, len(keys))) as pool:
+            for batch in pool.map(_fetch_one, keys):
+                collected.extend(batch)
+    except Exception as exc:
+        _log(f"海外平博OddsAPI：并行拉取异常（降级串行）: {_short_err(f'{type(exc).__name__}: {exc}')}")
+        for sk in keys:
+            collected.extend(_fetch_one(sk))
+
+    return merge_fixture_lists(filter_future_fixtures(collected, now=ref, horizon_days=float(days_ahead)))
+
+
+# --------------------------------------------------------------------------------------
+# 双层兜底调度器（直连 -> Gist 快照 -> 海外 ESPN -> 海外平博 Odds API）
 # --------------------------------------------------------------------------------------
 def _short_err(msg: str, limit: int = 110) -> str:
     """截断异常文案，保证大厅顶部状态提示始终只有一行。"""
@@ -752,7 +989,10 @@ class FixtureResolution:
     direct_error: str = ""
     snapshot_used: bool = False
     espn_used: bool = False
+    odds_api_used: bool = False
     future_count: int = 0
+    tier_diagnostic: str = ""
+    """完整降级链路诊断（无论最终是否 0 场都强制展示给用户，杜绝黑箱失败）。"""
 
 
 def resolve_upcoming_fixtures(
@@ -762,28 +1002,37 @@ def resolve_upcoming_fixtures(
     now: datetime | None = None,
     include_snapshot: bool = True,
     include_espn: bool = True,
+    include_odds_api: bool = True,
     snapshot_pusher: Callable[..., bool] | None = None,
     snapshot_puller: Callable[..., list[UpcomingFixture]] | None = None,
     espn_fetcher: Callable[..., list[UpcomingFixture]] | None = None,
+    odds_api_fetcher: Callable[..., list[UpcomingFixture]] | None = None,
     snapshot_horizon_days: float = 5.0,
     espn_horizon_days: float = 3.0,
 ) -> FixtureResolution:
-    """按『直连实时源 -> Gist 云端快照 -> 海外兜底赛程源』优先级构建赛程池。
+    """按『直连实时源 -> Gist 云端快照 -> 海外 ESPN -> 海外平博 Odds API』优先级构建赛程池。
 
     任一环节异常均被捕获并降级到下一层，绝不让页面崩溃。
+    每一层均打印一行中文诊断日志到 stdout，确保 Streamlit Cloud 控制台一眼看清断在哪一层。
     """
     ref = now or bjt_now_naive()
+    diag_parts: list[str] = []
 
+    # -------- Tier 1：直连实时源（体彩 + 雷速）--------
     direct: list[UpcomingFixture] = []
     direct_error = ""
     try:
         direct = [f for f in (direct_fetcher() or []) if isinstance(f, UpcomingFixture)]
     except Exception as exc:
         direct_error = f"{type(exc).__name__}: {exc}"
-        logger.warning("直连实时赛程源拉取异常（将启用云端兜底）: %s", direct_error)
+        _log(f"Tier1 直连实时源：拉取异常（将启用云端兜底）: {_short_err(direct_error)}")
         direct = []
 
     direct_future = filter_future_fixtures(direct, now=ref, horizon_days=30.0)
+    diag_parts.append(f"直连(总{len(direct)}/未来{len(direct_future)}场)")
+    _log(f"Tier1 直连实时源：总场次 {len(direct)}，未来未开球 {len(direct_future)} 场"
+         + (f"，异常={_short_err(direct_error)}" if direct_error else ""))
+
     if direct_future:
         # 直连成功：顺手把最新赛程快照同步到 Gist 独立文件（未配置凭据则静默跳过）
         try:
@@ -797,16 +1046,20 @@ def resolve_upcoming_fixtures(
             use_rolling_archive=True,
             direct_error=direct_error,
             future_count=len(direct_future),
+            tier_diagnostic=" -> ".join(diag_parts),
         )
 
-    # 第一层云端兜底：Gist 新鲜快照
+    # -------- Tier 2：Gist 新鲜快照 --------
+    snapshot_future: list[UpcomingFixture] = []
     if include_snapshot:
         try:
             snapshot = list((snapshot_puller or pull_live_fixtures_snapshot)(data_dir) or [])
         except Exception as exc:
-            logger.info("Gist 赛程快照兜底失败（继续降级）: %s", exc)
+            _log(f"Tier2 Gist 云端快照：拉取失败（继续降级）: {_short_err(f'{type(exc).__name__}: {exc}')}")
             snapshot = []
         snapshot_future = filter_future_fixtures(snapshot, now=ref, horizon_days=snapshot_horizon_days)
+        diag_parts.append(f"Gist快照(未来{len(snapshot_future)}场)")
+        _log(f"Tier2 Gist 云端快照：未来未开球 {len(snapshot_future)} 场")
         if snapshot_future:
             merged = merge_fixture_lists(direct, snapshot_future)
             n_future = len(filter_future_fixtures(merged, now=ref, horizon_days=snapshot_horizon_days))
@@ -821,16 +1074,20 @@ def resolve_upcoming_fixtures(
                 direct_error=direct_error,
                 snapshot_used=True,
                 future_count=n_future,
+                tier_diagnostic=" -> ".join(diag_parts),
             )
 
-    # 第二层云端兜底：海外免封公开赛程源
+    # -------- Tier 3a：海外 ESPN 公开赛程源 --------
+    espn_future: list[UpcomingFixture] = []
     if include_espn:
         try:
             espn = list((espn_fetcher or fetch_espn_upcoming_fixtures)() or [])
         except Exception as exc:
-            logger.info("海外兜底赛程源拉取失败（继续降级）: %s", exc)
+            _log(f"Tier3a 海外ESPN赛程源：拉取失败（继续降级）: {_short_err(f'{type(exc).__name__}: {exc}')}")
             espn = []
         espn_future = filter_future_fixtures(espn, now=ref, horizon_days=espn_horizon_days)
+        diag_parts.append(f"ESPN(未来{len(espn_future)}场)")
+        _log(f"Tier3a 海外ESPN赛程源：未来未开球 {len(espn_future)} 场")
         if espn_future:
             merged = merge_fixture_lists(direct, espn_future)
             n_future = len(filter_future_fixtures(merged, now=ref, horizon_days=espn_horizon_days))
@@ -845,9 +1102,44 @@ def resolve_upcoming_fixtures(
                 direct_error=direct_error,
                 espn_used=True,
                 future_count=n_future,
+                tier_diagnostic=" -> ".join(diag_parts),
             )
 
-    # 全部兜底失败：保留直连结果（可能为空），由上层回退本地归档历史场次
+    # -------- Tier 3b：海外平博 The Odds API（与 ESPN 互为补充，且自带平博盘口）--------
+    odds_api_future: list[UpcomingFixture] = []
+    if include_odds_api:
+        try:
+            if odds_api_fetcher is not None:
+                odds_api = list(odds_api_fetcher() or [])  # engine_service 已持有 data_dir，无需传参
+            else:
+                odds_api = list(fetch_odds_api_upcoming_fixtures(data_dir) or [])
+        except Exception as exc:
+            _log(f"Tier3b 海外平博OddsAPI赛程源：拉取失败（继续降级）: {_short_err(f'{type(exc).__name__}: {exc}')}")
+            odds_api = []
+        odds_api_future = filter_future_fixtures(odds_api, now=ref, horizon_days=espn_horizon_days)
+        diag_parts.append(f"OddsAPI(未来{len(odds_api_future)}场)")
+        _log(f"Tier3b 海外平博OddsAPI赛程源：未来未开球 {len(odds_api_future)} 场")
+        if odds_api_future:
+            # ESPN 与 Odds API 合并去重（Odds API 自带平博盘口，优先级更高）
+            merged = merge_fixture_lists(odds_api_future, merge_fixture_lists(direct, espn_future))
+            n_future = len(filter_future_fixtures(merged, now=ref, horizon_days=espn_horizon_days))
+            return FixtureResolution(
+                fixtures=merged,
+                source=SOURCE_ODDS_API,
+                note=(
+                    f"国内直连与云端快照均无未来场次，已启用海外平博兜底源：{n_future} 场"
+                    "（已带平博盘口，可点『定向刷新平博』补全体彩盘口）"
+                ),
+                use_rolling_archive=False,
+                direct_error=direct_error,
+                espn_used=bool(espn_future),
+                odds_api_used=True,
+                future_count=n_future,
+                tier_diagnostic=" -> ".join(diag_parts),
+            )
+
+    # -------- 全部兜底失败：保留直连结果（可能为空），由上层回退本地归档历史场次 --------
+    _log(f"全部赛程兜底源均无未来未开球场次，降级为本地归档。链路: {' -> '.join(diag_parts)}")
     return FixtureResolution(
         fixtures=direct,
         source=SOURCE_ARCHIVE,
@@ -855,4 +1147,5 @@ def resolve_upcoming_fixtures(
         use_rolling_archive=True,
         direct_error=direct_error,
         future_count=0,
+        tier_diagnostic=" -> ".join(diag_parts),
     )

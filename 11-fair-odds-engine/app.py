@@ -176,7 +176,7 @@ def get_pricing_service(_ver: int = 20, _sig: int = 0) -> FairOddsPricingService
 
 
 @st.cache_data(ttl=180)
-def _cached_today_upcoming_payload(_ver: int = 21, _sig: int = 0) -> dict:
+def _cached_today_upcoming_payload(_ver: int = 22, _sig: int = 0) -> dict:
     """以纯基础字典列表缓存今日全球实时待赛列表与本次生效的数据来源，彻底杜绝热重载后 dataclass Pickle 序列化报错。"""
     _svc = get_pricing_service(_sig=_SRC_SIG_HASH)
     _fixtures = _svc.fetch_today_upcoming(include_leisu=True)
@@ -184,6 +184,7 @@ def _cached_today_upcoming_payload(_ver: int = 21, _sig: int = 0) -> dict:
         "fixtures": [asdict(f) for f in _fixtures],
         "source": str(getattr(_svc, "last_fixture_source", "") or ""),
         "note": str(getattr(_svc, "last_fixture_source_note", "") or ""),
+        "tier_diagnostic": str(getattr(_svc, "last_fixture_tier_diagnostic", "") or ""),
     }
 
 
@@ -192,10 +193,14 @@ def cached_today_upcoming() -> list[UpcomingFixture]:
     return [UpcomingFixture(**row) for row in _cached_today_upcoming_payload(_sig=_SRC_SIG_HASH).get("fixtures", [])]
 
 
-def cached_fixture_source_info() -> tuple[str, str]:
-    """返回本次赛程池实际生效的数据来源标签与补充说明（直连实时源 / Gist 云端快照 / 海外兜底赛程源）。"""
+def cached_fixture_source_info() -> tuple[str, str, str]:
+    """返回本次赛程池实际生效的数据来源标签、补充说明、完整降级链路诊断（直连实时源 / Gist 云端快照 / 海外兜底赛程源 / 海外平博兜底源）。"""
     _payload = _cached_today_upcoming_payload(_sig=_SRC_SIG_HASH)
-    return str(_payload.get("source") or ""), str(_payload.get("note") or "")
+    return (
+        str(_payload.get("source") or ""),
+        str(_payload.get("note") or ""),
+        str(_payload.get("tier_diagnostic") or ""),
+    )
 
 
 cached_today_upcoming.clear = _cached_today_upcoming_payload.clear  # type: ignore[attr-defined]
@@ -491,13 +496,20 @@ with tab_live:
     )
 
     upcoming_list = cached_today_upcoming()
-    _fx_src, _fx_src_note = cached_fixture_source_info()
+    _fx_src, _fx_src_note, _fx_tier_diag = cached_fixture_source_info()
+
+    # ===== 赛程来源状态提示（无论是否 0 场都强制显示，杜绝黑箱失败）=====
     if _fx_src:
         _fx_src_line = f"**赛程来源：{_fx_src}** ｜ {_fx_src_note}" if _fx_src_note else f"**赛程来源：{_fx_src}**"
+        if _fx_tier_diag:
+            _fx_src_line += f"\n\n> 降级链路：`{_fx_tier_diag}`"
         if _fx_src == SOURCE_DIRECT:
             st.caption(_fx_src_line)
         else:
             st.warning(_fx_src_line)
+    else:
+        # 极端情况：来源标签为空（理论上不应发生），也强制提示
+        st.warning("**赛程来源：未知** ｜ 赛程拉取链路未返回数据来源标签，建议检查控制台日志。")
     if not upcoming_list:
         st.info("当前时段暂无待赛场次（或处于休赛日间隙），可前往右侧『单场精算定价与亚盘看盘』自由选择任意球队对阵分析。")
     else:

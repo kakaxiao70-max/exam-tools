@@ -322,6 +322,10 @@ def test_beijing_timezone_upcoming_filter_strictly_drops_started_matches(monkeyp
     monkeypatch.setattr(svc._rt_collector, "fetch_today_upcoming", lambda use_cache_first=True: [])
     monkeypatch.setattr("src.engine_service.fetch_leisu_guide_fixtures", lambda cache_dir, use_cache_first=True: [])
     monkeypatch.setattr("src.engine_service.bjt_now_naive", lambda: sim_now_bjt.replace(tzinfo=None))
+    # 隔离兜底链路：mock 掉 Gist/ESPN/OddsAPI，让 resolve 返回 SOURCE_ARCHIVE 走 _merge_with_rolling_archive
+    monkeypatch.setattr("src.data.fixture_fallbacks.pull_live_fixtures_snapshot", lambda *a, **k: [])
+    monkeypatch.setattr(svc, "_fetch_espn_fallback_fixtures", lambda: [])
+    monkeypatch.setattr(svc, "_fetch_odds_api_fallback_fixtures", lambda: [])
 
     res_hide = svc.fetch_today_upcoming(use_cache_first=True, include_leisu=False, hide_finished=True)
     assert [f.home_team for f in res_hide] == ["比勒费尔德"]

@@ -26,6 +26,7 @@ from .data.fixture_fallbacks import (
     SOURCE_DIRECT,
     FixtureResolution,
     fetch_espn_upcoming_fixtures,
+    fetch_odds_api_upcoming_fixtures,
     resolve_upcoming_fixtures,
 )
 from .data.football_data_uk import EXTRA_NEW_LEAGUES, FootballDataUKLoader, canonical_team_name
@@ -202,6 +203,7 @@ class FairOddsPricingService:
         # 最近一次赛程拉取实际生效的数据来源（供看板大厅顶部状态提示展示）
         self.last_fixture_source: str = SOURCE_DIRECT
         self.last_fixture_source_note: str = ""
+        self.last_fixture_tier_diagnostic: str = ""
 
     def sync_realtime_global(self, days_back: int = 14) -> dict[str, int]:
         """实时同步刚完场的全球主流赛事比分并刷新今日待赛缓存。"""
@@ -457,6 +459,7 @@ class FairOddsPricingService:
         resolution = self.fetch_upcoming_resolution(use_cache_first=use_cache_first, include_leisu=include_leisu)
         self.last_fixture_source = resolution.source
         self.last_fixture_source_note = resolution.note
+        self.last_fixture_tier_diagnostic = resolution.tier_diagnostic
 
         if resolution.use_rolling_archive:
             merged = self._merge_with_rolling_archive(resolution.fixtures, retention_hours=36.0)
@@ -503,6 +506,7 @@ class FairOddsPricingService:
             self.data_dir,
             _direct_fetcher,
             espn_fetcher=self._fetch_espn_fallback_fixtures,
+            odds_api_fetcher=self._fetch_odds_api_fallback_fixtures,
         )
 
     def _fetch_espn_fallback_fixtures(self) -> list[UpcomingFixture]:
@@ -516,6 +520,21 @@ class FairOddsPricingService:
                 except Exception:
                     continue
         return fetch_espn_upcoming_fixtures(known_cn_teams=known_teams or None)
+
+    def _fetch_odds_api_fallback_fixtures(self) -> list[UpcomingFixture]:
+        """海外平博兜底源（The Odds API）：与 ESPN 互为补充，且自带平博盘口。
+
+        复用已拟合库内的中文队名做精准对齐；未配置 API Key 时静默返回空。
+        """
+        known_teams: set[str] = set()
+        for pool_code in ("GLOBAL_CLUB", "GLOBAL_INTL"):
+            bundle = self._fitted_leagues.get(pool_code)
+            if bundle:
+                try:
+                    known_teams.update(bundle["teams"])
+                except Exception:
+                    continue
+        return fetch_odds_api_upcoming_fixtures(self.data_dir, known_cn_teams=known_teams or None)
 
     def sync_league_data(
         self,
