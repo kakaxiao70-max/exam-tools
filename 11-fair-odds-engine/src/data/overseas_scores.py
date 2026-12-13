@@ -270,8 +270,9 @@ def fetch_overseas_finished_scores_for_bets(
     pending_bets: list[dict[str, Any]],
     odds_api_key: str = "",
     timeout_sec: int = 6,
+    allow_paid_odds_api_scores: bool = False,
 ) -> list[MatchRecord]:
-    """针对体彩网关不可达的海外节点，按待结算注单精准补拉 OpenLigaDB / ESPN / Odds API 完场比分。"""
+    """针对体彩网关不可达的海外节点，按待结算注单精准补拉 OpenLigaDB / ESPN 完场比分（默认严禁自动调用付费 Odds API /scores）。"""
     if not pending_bets:
         return []
 
@@ -367,9 +368,9 @@ def fetch_overseas_finished_scores_for_bets(
                 matched_bet_ids.add(b_id)
                 break
 
-    # 3. 若仍有未命中且用户配了 Odds API Key，按需补拉对应 sport_key 的 scores 接口
+    # 3. 仅在显式开启 allow_paid_odds_api_scores=True 时才调用收费 /scores/?daysFrom=3（每次耗 2 额度/联赛），默认关闭杜绝后台偷跑额度
     rem_bets = [b for b in eligible if int(b.get("bet_id", 0)) not in matched_bet_ids]
-    if rem_bets and odds_api_key.strip():
+    if allow_paid_odds_api_scores and rem_bets and odds_api_key.strip():
         sport_keys: list[str] = []
         for b in rem_bets:
             for sk in SPORT_KEY_MAP.get(str(b.get("competition") or "").strip(), []):

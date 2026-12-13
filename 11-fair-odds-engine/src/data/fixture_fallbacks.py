@@ -579,6 +579,10 @@ _TEAM_STOP_TOKENS: frozenset[str] = frozenset(
         "tsv",
         "tsg",
         "rb",
+        "fsv",
+        "1",
+        "04",
+        "05",
         "club",
         "de",
         "la",
@@ -635,12 +639,16 @@ def _meaningful_tokens(norm_name: str) -> tuple[str, ...]:
     return tuple(tokens)
 
 
+def _contains_cjk(text: str) -> bool:
+    return any("\u4e00" <= ch <= "\u9fff" for ch in text)
+
+
 def align_team_name_to_cn(raw_name: str, known_cn_teams: set[str] | None = None) -> str:
-    """把英文队名对齐到项目/体彩统一中文队名；无法对齐时保留英文原名（保证不丢比赛）。"""
+    """把英文/拉丁语队名（含重音符号如 Atlético Madrid / 1. FC Köln）对齐到项目/体彩统一中文队名；无法对齐时保留原名。"""
     name = str(raw_name or "").strip()
     if not name:
         return ""
-    if not name.isascii():
+    if _contains_cjk(name):
         return name
 
     try:

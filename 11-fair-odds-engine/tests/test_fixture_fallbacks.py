@@ -1012,3 +1012,60 @@ def test_align_team_name_to_cn_avoids_ambiguous_token_collisions() -> None:
     assert ffb.align_team_name_to_cn("Paris FC") != "巴黎圣日耳曼"
     assert ffb.align_team_name_to_cn("Liverpool FC") == "利物浦"
     assert ffb.align_team_name_to_cn("Arsenal") == "阿森纳"
+
+
+def test_align_team_name_handles_latin_diacritics_and_quota_guardrails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """回归：带重音符号的欧洲队名（如 Atlético Madrid）必须正确对齐中文，且额度预估/海外比分防偷跑生效。"""
+    from src.data.odds_autofill import TheOddsAPIClient
+    from src.data import overseas_scores as osc
+    from src.pricing.risk_policy import log_linear_blend_probs
+
+    assert ffb.align_team_name_to_cn("Atlético Madrid") in ("马德里竞技", "马竞")
+    assert ffb.align_team_name_to_cn("Bayern München") in ("拜仁慕尼黑", "拜仁")
+    assert ffb.align_team_name_to_cn("1. FC Köln") == "科隆"
+
+    # 额度预估：未缓存按 3 额度/联赛计费；命中缓存 0 额度
+    client = TheOddsAPIClient(tmp_path, api_key="fake_key")
+    fx_epl = _fixture(competition="英超")
+    fx_jpn = _fixture(competition="日职")
+    est = client.estimate_targeted_sync_cost([fx_epl, fx_jpn], force_refresh=False)
+    assert est["leagues_total"] == 2
+    assert est["estimated_credits"] == 6
+
+    # 模拟写入 1 个联赛的本地缓存后，仅剩 1 个联赛需要请求（3 额度）
+    import time as _time
+
+    client._save_cache({"soccer_epl": {"ts": _time.time(), "events": [], "remaining": "412"}})
+    est2 = client.estimate_targeted_sync_cost([fx_epl, fx_jpn], force_refresh=False)
+    assert est2["leagues_cached"] == 1
+    assert est2["estimated_credits"] == 3
+    assert est2["cached_remaining"] == "412"
+
+    # 海外比分兜底默认严禁调用收费 /scores 接口
+    called_urls: list[str] = []
+
+    def fake_get(url, *args, **kwargs):
+        called_urls.append(str(url))
+        return _CapturingResponse(200, [])
+
+    monkeypatch.setattr("requests.get", fake_get)
+    osc.fetch_overseas_finished_scores_for_bets(
+        [
+            {
+                "bet_id": 1,
+                "kickoff_time": (bjt_now_naive() - timedelta(hours=5)).isoformat(),
+                "home_team": "阿森纳",
+                "away_team": "切尔西",
+                "competition": "英超",
+            }
+        ],
+        odds_api_key="fake_key_should_not_spend",
+    )
+    assert all("the-odds-api.com" not in u for u in called_urls)
+
+    # 对数线性意见池严格归一化且介于模型与市场之间
+    post = log_linear_blend_probs((0.60, 0.25, 0.15), (0.45, 0.30, 0.25), model_weight=0.45)
+    assert abs(sum(post) - 1.0) < 1e-9
+    assert 0.45 < post[0] < 0.60

@@ -369,7 +369,13 @@ with st.sidebar:
     )
 
     with st.expander("配置平博 Pinnacle 自动接口 (The Odds API)", expanded=False):
-        st.caption("官网 [the-odds-api.com](https://the-odds-api.com/) 免费注册秒领 Key（每月 500 次免费请求），支持一键拉取平博实时欧赔+亚盘+大小球。")
+        st.caption(
+            "官网 [the-odds-api.com](https://the-odds-api.com/) 免费注册秒领 Key（每月 500 额度）。"
+            "打开/刷新大厅走 `/events` **0 额度免费接口**；仅当你手动点「定向刷新平博」且未命中 20 分钟缓存时，按未缓存联赛 × 3 额度计费。"
+        )
+        _sidebar_rem = TheOddsAPIClient(ENGINE_ROOT / "data").get_cached_remaining_requests()
+        if _sidebar_rem is not None:
+            st.caption(f"最近记录剩余额度：**{_sidebar_rem} / 500**")
         saved_key = load_saved_odds_api_key(ENGINE_ROOT / "data")
         odds_api_key = st.text_input(
             "The Odds API Key",
@@ -611,18 +617,22 @@ with tab_live:
             if not sync_target_fxs:
                 sync_target_fxs = [f for f in filtered_fixtures if to_bjt_aware(f.kickoff_time) >= now_bjt]
 
-        est_sport_keys = {
-            sk
-            for fx in sync_target_fxs
-            for sk in SPORT_KEY_MAP.get(fx.competition, [])
-        }
+        force_pin_bypass = st.checkbox(
+            "穿透20分钟本地缓存（不勾选时重复点击 0 额度）",
+            value=False,
+            key="tab1_force_pin_bypass",
+        )
+        est_sync = odds_client_live.estimate_targeted_sync_cost(sync_target_fxs, force_refresh=force_pin_bypass)
+        est_credits = int(est_sync["estimated_credits"])
+        est_leagues = int(est_sync["leagues_total"])
 
         with pick_c2:
-            btn_lbl = (
-                f":material/cloud_sync: 定向刷新平博 ({len(sync_target_fxs)}场 · {len(est_sport_keys)}联赛)"
-                if sync_target_fxs
-                else ":material/cloud_sync: 当前无待刷场次"
-            )
+            if not sync_target_fxs:
+                btn_lbl = ":material/cloud_sync: 当前无待刷场次"
+            elif est_credits == 0:
+                btn_lbl = f":material/cloud_sync: 定向刷新平博 ({len(sync_target_fxs)}场 · 命中缓存0额度)"
+            else:
+                btn_lbl = f":material/cloud_sync: 定向刷新平博 ({len(sync_target_fxs)}场 · {est_leagues}联赛 · 约耗{est_credits}额度)"
             if st.button(
                 btn_lbl,
                 type="primary",
@@ -637,14 +647,21 @@ with tab_live:
                     if len(sync_target_fxs) > 4:
                         target_names += f" 等{len(sync_target_fxs)}场"
                     with st.spinner(f"正在定向拉取【{target_names}】平博实时欧赔+亚盘+大小球..."):
-                        sync_res = odds_client_live.sync_fixtures_targeted(sync_target_fxs, force_refresh=True)
+                        sync_res = odds_client_live.sync_fixtures_targeted(
+                            sync_target_fxs, force_refresh=force_pin_bypass
+                        )
                         with BetLedgerStore(service.db_path, cloud_sync=True) as _ldg:
                             _clv_upd = _ldg.refresh_closing_odds_from_live_cache(ENGINE_ROOT / "data")
                     st.success(
                         f"已精准同步选定的 {sync_res['matched_fixtures']}/{len(sync_target_fxs)} 场比赛"
-                        f"（仅请求 {len(sync_res['synced_sport_keys'])} 个联赛时间窗 | 刷新账本收盘 CLV {_clv_upd} 单）"
+                        f"（覆盖 {len(sync_res['synced_sport_keys'])} 个联赛 | 预估消耗 {est_credits} 额度 | 刷新账本收盘 CLV {_clv_upd} 单）"
                         f" | 剩余免费额度：{sync_res['remaining']}/500"
                     )
+        if not sel_match_labels and est_credits > 12:
+            st.caption(
+                f"💡 省额度提示：当前未勾选具体场次，直接点刷新将覆盖 {est_leagues} 个联赛（约耗 {est_credits} 额度）；"
+                "建议先在上方勾选 1–3 场想看的焦点战再刷新（每联赛仅 3 额度，且 20 分钟内重复点击 0 额度）。"
+            )
 
         auto_lineup_lobby = st.toggle(
             "自动读取雷速赛前情报执行『核心伤停/杯赛轮换定量 λ 折算』",
@@ -711,6 +728,7 @@ with tab_live:
                 kelly_fraction=kelly_frac,
                 bankroll=bankroll,
                 lineup_impact=fx_lineup,
+                competition=fx.competition,
             )
             bo = out.best_opportunity or {}
             ev_val = float(bo.get("预期收益率 EV", -1.0)) if bo else -1.0

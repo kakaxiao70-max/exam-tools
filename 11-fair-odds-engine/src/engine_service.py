@@ -25,6 +25,7 @@ from .backtest.bet_ledger import BetLedgerStore, _extract_fixture_uid_from_row
 from .data.fixture_fallbacks import (
     SOURCE_DIRECT,
     FixtureResolution,
+    align_team_name_to_cn,
     fetch_espn_upcoming_fixtures,
     fetch_odds_api_upcoming_fixtures,
     resolve_upcoming_fixtures,
@@ -97,9 +98,64 @@ from .pricing.risk_policy import (
     classify_execution_tier,
     compute_market_vig,
     get_correlation_group,
+    get_direction_blend_weight,
     get_dynamic_min_ev,
+    log_linear_blend_probs,
 )
 from .pricing.score_matrix import ScoreMatrix
+
+
+def _compute_competition_home_advantages(
+    matches: list[Any],
+    global_home_adv: float,
+    prior_strength: float = 60.0,
+) -> tuple[dict[str, float], dict[str, str]]:
+    """经验贝叶斯分层估计各赛事真实主场优势（消除全球通库单一主场系数对意甲/荷甲高估、西甲/欧罗巴低估的结构性偏差）。
+
+    返回 `(comp_home_adv, team_primary_comp)`：
+    - `comp_home_adv[comp] = exp((N * ln(avg_H / avg_A) + k0 * ln(global_ha)) / (N + k0))`，截断至 `[1.05, 1.40]`；
+    - `team_primary_comp[team]` 为每支球队出现频次最高的所属联赛。
+    """
+    comp_goals: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    team_comp_counts: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for m in matches:
+        if not getattr(m, "is_finished", False):
+            continue
+        hg = getattr(m, "home_goals", None)
+        ag = getattr(m, "away_goals", None)
+        if hg is None or ag is None:
+            continue
+        comp = str(
+            (getattr(m, "market_open_odds", None) or {}).get("competition")
+            or (getattr(m, "market_close_odds", None) or {}).get("competition")
+            or ""
+        ).strip()
+        if not comp:
+            continue
+        comp_goals[comp].append((float(hg), float(ag)))
+        team_comp_counts[str(m.home_team)][comp] += 1
+        team_comp_counts[str(m.away_team)][comp] += 1
+
+    log_global = float(np.log(max(1.01, float(global_home_adv))))
+    k0 = max(1.0, float(prior_strength))
+    comp_ha: dict[str, float] = {}
+    for comp, pairs in comp_goals.items():
+        n = len(pairs)
+        if n < 15:
+            continue
+        avg_h = float(np.mean([p[0] for p in pairs]))
+        avg_a = float(np.mean([p[1] for p in pairs]))
+        if avg_h <= 0.2 or avg_a <= 0.2:
+            continue
+        emp_log_ha = float(np.log(avg_h / avg_a))
+        shrunk = (n * emp_log_ha + k0 * log_global) / (n + k0)
+        comp_ha[comp] = float(np.clip(np.exp(shrunk), 1.05, 1.40))
+
+    team_primary: dict[str, str] = {}
+    for t, cmap in team_comp_counts.items():
+        if cmap:
+            team_primary[t] = max(cmap.items(), key=lambda kv: kv[1])[0]
+    return comp_ha, team_primary
 
 RETAINED_PHASE3_FEATURES = [
     "dc_p_h",
@@ -757,6 +813,9 @@ class FairOddsPricingService:
             comp_teams[comp].add(m.away_team)
 
         ht_profiles, base_ht_share = build_league_ht_profiles(matches)
+        comp_home_adv, team_primary_comp = _compute_competition_home_advantages(
+            matches, global_home_adv=dc_final.home_adv_
+        )
 
         bundle = {
             "league": league,
@@ -773,6 +832,8 @@ class FairOddsPricingService:
             "ml_model": ml_cal,
             "ht_profiles": ht_profiles,
             "base_ht_share": base_ht_share,
+            "comp_home_adv": comp_home_adv,
+            "team_primary_comp": team_primary_comp,
         }
         self._fitted_leagues[league] = bundle
         return bundle
@@ -834,6 +895,9 @@ class FairOddsPricingService:
         ext_hist._flush_before(asof_cut)
         ext_hist.elo.flush_finished_before(asof_cut)
         ht_profs_h, base_ht_h = build_league_ht_profiles(past_matches)
+        comp_ha_h, team_pc_h = _compute_competition_home_advantages(
+            past_matches, global_home_adv=dc_hist.home_adv_
+        )
 
         hist_b = {
             **base_b,
@@ -842,6 +906,8 @@ class FairOddsPricingService:
             "extractor": ext_hist,
             "ht_profiles": ht_profs_h,
             "base_ht_share": base_ht_h,
+            "comp_home_adv": comp_ha_h,
+            "team_primary_comp": team_pc_h,
         }
         self._asof_replay_cache[cache_key] = hist_b
         return hist_b
@@ -914,8 +980,9 @@ class FairOddsPricingService:
         bankroll: float = 10000.0,
         lineup_impact: MatchLineupAdjustmentInput | None = None,
         betfair_snapshot: BetfairSnapshot | None = None,
+        competition: str | None = None,
     ) -> MatchPricingOutput:
-        """执行完整精算定价（含场地东道主三态、淘汰赛保守修正、雷速排名跨联赛先验、竞彩让球盘与小样本防虚高保护）。"""
+        """执行完整精算定价（含场地东道主三态、分层联赛主场优势、对数线性市场贝叶斯后验与小样本防虚高保护）。"""
         k_time = kickoff_time or (bjt_now_naive() + timedelta(hours=3))
         b = self._get_asof_replay_bundle(league, k_time) if kickoff_time is not None else self.ensure_league_ready(league)
         dc: TimeDecayedDixonColes = b["dc_model"]
@@ -927,6 +994,13 @@ class FairOddsPricingService:
 
         h_name = home_team.strip() if league.startswith("GLOBAL_") else canonical_team_name(home_team)
         a_name = away_team.strip() if league.startswith("GLOBAL_") else canonical_team_name(away_team)
+        # 兜底对齐带重音/英文队名（如 Atlético Madrid -> 马德里竞技），杜绝未命中底库导致强队被错估成弱旅
+        if league.startswith("GLOBAL_"):
+            known_teams = set(dc._team_to_idx.keys())
+            if h_name not in known_teams:
+                h_name = align_team_name_to_cn(h_name, known_cn_teams=known_teams)
+            if a_name not in known_teams:
+                a_name = align_team_name_to_cn(a_name, known_cn_teams=known_teams)
 
         # 统计主客队在当前模型中的真实历史样本数（用于识别亚冠二级/欧协联资格赛等未收录次级联赛球队）
         n_home = int(dc.team_counts_[dc._team_to_idx[h_name]]) if h_name in dc._team_to_idx else 0
@@ -956,7 +1030,18 @@ class FairOddsPricingService:
                 lam_h *= float(np.exp(-0.65 * adj_a))
 
         if eff_venue == "standard":
-            lam_h *= dc.home_adv_
+            eff_home_adv = dc.home_adv_
+            if league == "GLOBAL_CLUB":
+                comp_ha_map: dict[str, float] = b.get("comp_home_adv") or {}
+                team_pc_map: dict[str, str] = b.get("team_primary_comp") or {}
+                eff_comp = (competition or "").strip()
+                if not eff_comp:
+                    pc_h, pc_a = team_pc_map.get(h_name, ""), team_pc_map.get(a_name, "")
+                    if pc_h and pc_h == pc_a:
+                        eff_comp = pc_h
+                if eff_comp and eff_comp in comp_ha_map:
+                    eff_home_adv = float(comp_ha_map[eff_comp])
+            lam_h *= eff_home_adv
         elif eff_venue == "host_home":
             lam_h *= 1.24
         elif eff_venue == "host_away":
@@ -1077,9 +1162,12 @@ class FairOddsPricingService:
             vig_1x2 = compute_market_vig(active_1x2)
             min_ev_1x2 = get_dynamic_min_ev("1x2", vig_1x2)
             mkt_fair_1x2 = devig_1x2(*active_1x2, method=devig_method)
+            w_dir_1x2 = get_direction_blend_weight(vig_1x2, lineup_applied=lineup_rep.is_applied)
+            post_1x2 = log_linear_blend_probs(final_1x2, mkt_fair_1x2, model_weight=w_dir_1x2)
             labels_1x2 = [("H", "主胜 (1)"), ("D", "平局 (X)"), ("A", "客胜 (2)")]
             for idx, (code, label) in enumerate(labels_1x2):
-                mp = final_1x2[idx]
+                raw_mp = final_1x2[idx]
+                mp = post_1x2[idx]
                 mo = active_1x2[idx]
                 ev = expected_value_1x2(mp, mo)
                 kf = fractional_kelly_binary(
@@ -1092,9 +1180,9 @@ class FairOddsPricingService:
                         "市场": "1x2",
                         "方向": label,
                         "盘口线": "-",
-                        "原始模型概率": round(mp, 4),
+                        "原始模型概率": round(raw_mp, 4),
                         "模型概率": round(mp, 4),
-                        "模型公平赔率": round(fair_1x2[idx], 3),
+                        "模型公平赔率": round(1.0 / max(mp, 1e-9), 3),
                         "庄家去水概率": round(mkt_fair_1x2[idx], 4),
                         "当前市场赔率": round(mo, 3),
                         "盘口抽水率": round(vig_1x2, 4),
@@ -1170,16 +1258,25 @@ class FairOddsPricingService:
             min_ev_ah = get_dynamic_min_ev("ah", vig_ah)
             h_bk, a_bk = price_asian_handicap(cal_sm, eff_ah_line)
             mkt_ah_p = devig_fn(live_ah_odds)
-            for idx_s, (side_code, label, bk, line_disp) in enumerate(
+            w_dir_ah = get_direction_blend_weight(vig_ah, lineup_applied=lineup_rep.is_applied)
+            post_ah_p = log_linear_blend_probs(
+                (h_bk.effective_prob, a_bk.effective_prob),
+                (float(mkt_ah_p[0]), float(mkt_ah_p[1])),
+                model_weight=w_dir_ah,
+            )
+            for idx_s, (side_code, label, raw_bk, line_disp) in enumerate(
                 [
                     ("home", f"主队 {eff_ah_line:+g}", h_bk, f"{eff_ah_line:+g}"),
                     ("away", f"客队 {-eff_ah_line:+g}", a_bk, f"{-eff_ah_line:+g}"),
                 ]
             ):
                 mo = live_ah_odds[idx_s]
-                ev = bk.expected_value(mo)
+                blended_bk = blend_totals_outcome_breakdown(
+                    raw_bk, float(post_ah_p[idx_s]), model_weight=0.0
+                )
+                ev = blended_bk.expected_value(mo)
                 kf = fractional_kelly_breakdown(
-                    bk, mo, fraction=eff_kelly_frac, max_stake_pct=SINGLE_BET_MAX_BANKROLL_PCT
+                    blended_bk, mo, fraction=eff_kelly_frac, max_stake_pct=SINGLE_BET_MAX_BANKROLL_PCT
                 )
                 opportunities.append(
                     {
@@ -1188,9 +1285,9 @@ class FairOddsPricingService:
                         "市场": "ah",
                         "方向": label,
                         "盘口线": line_disp,
-                        "原始模型概率": round(bk.effective_prob, 4),
-                        "模型概率": round(bk.effective_prob, 4),
-                        "模型公平赔率": round(bk.fair_odds, 3),
+                        "原始模型概率": round(raw_bk.effective_prob, 4),
+                        "模型概率": round(blended_bk.effective_prob, 4),
+                        "模型公平赔率": round(blended_bk.fair_odds, 3),
                         "庄家去水概率": round(float(mkt_ah_p[idx_s]), 4),
                         "当前市场赔率": round(mo, 3),
                         "盘口抽水率": round(vig_ah, 4),

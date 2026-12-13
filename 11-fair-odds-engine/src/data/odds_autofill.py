@@ -832,6 +832,57 @@ class TheOddsAPIClient:
             "remaining": self.remaining_requests,
         }
 
+    def get_cached_remaining_requests(self) -> str | None:
+        """从本地缓存读取最近一次记录的 The Odds API 剩余额度（零网络请求）。"""
+        if self.remaining_requests is not None:
+            return str(self.remaining_requests)
+        cache = self._load_cache()
+        latest_ts = -1.0
+        latest_rem: str | None = None
+        for entry in cache.values():
+            if not isinstance(entry, dict):
+                continue
+            rem = entry.get("remaining")
+            ts = float(entry.get("ts", 0.0) or 0.0)
+            if rem is not None and ts >= latest_ts:
+                latest_ts = ts
+                latest_rem = str(rem)
+        return latest_rem
+
+    def estimate_targeted_sync_cost(
+        self,
+        fixtures: list[Any],
+        force_refresh: bool = False,
+        markets_count: int = 3,
+    ) -> dict[str, Any]:
+        """预估本次定向刷新平博将消耗的 The Odds API 额度（regions=eu × 3 markets = 每未缓存联赛 3 额度；命中 20 分钟缓存为 0 额度）。"""
+        sport_keys: list[str] = []
+        for fx in fixtures or []:
+            comp = str(getattr(fx, "competition", "") or "")
+            for sk in SPORT_KEY_MAP.get(comp, []):
+                if sk not in sport_keys:
+                    sport_keys.append(sk)
+
+        cache = self._load_cache()
+        now = time.time()
+        cached_cnt = 0
+        to_fetch_cnt = 0
+        for sk in sport_keys:
+            entry = cache.get(sk)
+            is_fresh = bool(not force_refresh and isinstance(entry, dict) and (now - float(entry.get("ts", 0))) < self.cache_ttl_sec)
+            if is_fresh:
+                cached_cnt += 1
+            else:
+                to_fetch_cnt += 1
+
+        return {
+            "leagues_total": len(sport_keys),
+            "leagues_cached": cached_cnt,
+            "leagues_to_fetch": to_fetch_cnt,
+            "estimated_credits": to_fetch_cnt * max(1, int(markets_count)),
+            "cached_remaining": self.get_cached_remaining_requests(),
+        }
+
     def sync_fixtures_targeted(self, fixtures: list[Any], force_refresh: bool = False) -> dict[str, Any]:
         """按用户精准筛选/勾选的具体场次列表定向刷新平博盘口（自动裁剪时间窗与联赛集合，杜绝刷到次日无关联赛浪费额度）。"""
         if not fixtures:
