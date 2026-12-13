@@ -37,13 +37,14 @@ def _fixture(
     competition: str = "英超",
     source_tag: str = "体彩",
     with_odds: bool = True,
+    ref: datetime = NOW,
 ) -> UpcomingFixture:
     return UpcomingFixture(
         match_id=f"JC_{home}_{away}",
         match_num_str="周二001",
         competition=competition,
         pool_code="GLOBAL_CLUB",
-        kickoff_time=NOW + timedelta(hours=hours_ahead),
+        kickoff_time=ref + timedelta(hours=hours_ahead),
         home_team=home,
         away_team=away,
         home_rank="[英超1]",
@@ -282,7 +283,13 @@ def test_pull_snapshot_returns_empty_on_http_error(tmp_path: Path, monkeypatch: 
 # --------------------------------------------------------------------------------------
 # 3. 海外 ESPN 公开赛程源解析
 # --------------------------------------------------------------------------------------
-def _espn_payload() -> dict[str, Any]:
+def _espn_payload(ref: datetime = NOW) -> dict[str, Any]:
+    from datetime import timezone
+    from src.data.schema import to_bjt_aware
+
+    def _utc_z(hours_offset: float) -> str:
+        return (to_bjt_aware(ref) + timedelta(hours=hours_offset)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+
     def _event(ev_id: str, date: str, state: str, home: str, away: str, completed: bool = False) -> dict[str, Any]:
         return {
             "id": ev_id,
@@ -298,12 +305,13 @@ def _espn_payload() -> dict[str, Any]:
             ],
         }
 
+    # 当 ref == NOW (2026-12-08 20:00 BJT): +32h -> 2026-12-10 04:00 BJT (2026-12-09T20:00Z)
     return {
         "events": [
-            _event("401", "2026-12-09T20:00Z", "pre", "Arsenal", "Chelsea"),
-            _event("402", "2026-12-10T19:30Z", "pre", "Real Madrid", "Barcelona"),
-            _event("403", "2026-12-08T11:00Z", "post", "Liverpool", "Everton", completed=True),
-            _event("404", "2026-12-30T20:00Z", "pre", "Bayern Munich", "Dortmund"),
+            _event("401", _utc_z(32.0), "pre", "Arsenal", "Chelsea"),
+            _event("402", _utc_z(55.5), "pre", "Real Madrid", "Barcelona"),
+            _event("403", _utc_z(-1.0), "post", "Liverpool", "Everton", completed=True),
+            _event("404", _utc_z(24.0 * 22), "pre", "Bayern Munich", "Dortmund"),
         ]
     }
 
@@ -481,13 +489,14 @@ def test_engine_service_falls_back_to_espn_and_reports_source(tmp_path: Path, mo
     def _blocked(*args, **kwargs):
         raise RuntimeError("567 Server Error")
 
+    live_now = bjt_now_naive()
     monkeypatch.setattr(svc._rt_collector, "fetch_today_upcoming", _blocked)
     monkeypatch.setattr(es, "fetch_leisu_guide_fixtures", _blocked)
     monkeypatch.setattr(ffb, "pull_live_fixtures_snapshot", lambda *a, **k: [])
     monkeypatch.setattr(
         svc,
         "_fetch_espn_fallback_fixtures",
-        lambda: [ffb.parse_espn_scoreboard(_espn_payload(), "英超", "eng.1", now=bjt_now_naive(), horizon_days=3)[0]],
+        lambda: [ffb.parse_espn_scoreboard(_espn_payload(ref=live_now), "英超", "eng.1", now=live_now, horizon_days=3)[0]],
     )
 
     got = svc.fetch_today_upcoming(use_cache_first=True, include_leisu=True)
@@ -507,8 +516,9 @@ def test_espn_fixture_prices_safely_without_sporttery_odds() -> None:
         pytest.skip("缺少本地 fair_odds.db 底库")
 
     svc = FairOddsPricingService(engine_root / "data")
+    live_now = bjt_now_naive()
     fx = ffb.parse_espn_scoreboard(
-        _espn_payload(), competition="英超", league_slug="eng.1", now=bjt_now_naive(), horizon_days=3
+        _espn_payload(ref=live_now), competition="英超", league_slug="eng.1", now=live_now, horizon_days=3
     )[0]
 
     # 完全复刻 app.py 大厅的调用方式（无盘口时所有赔率参数均为 None）
@@ -548,10 +558,11 @@ def test_engine_service_uses_gist_snapshot_when_direct_blocked(tmp_path: Path, m
 
     monkeypatch.setattr(svc._rt_collector, "fetch_today_upcoming", _blocked)
     monkeypatch.setattr(es, "fetch_leisu_guide_fixtures", _blocked)
+    live_now = bjt_now_naive()
     monkeypatch.setattr(
         ffb,
         "pull_live_fixtures_snapshot",
-        lambda *a, **k: [_fixture(hours_ahead=9, home="利物浦", away="埃弗顿")],
+        lambda *a, **k: [_fixture(hours_ahead=9, home="利物浦", away="埃弗顿", ref=live_now)],
     )
     monkeypatch.setattr(svc, "_fetch_espn_fallback_fixtures", lambda: [])
 
@@ -570,11 +581,13 @@ def _odds_api_event(
     away: str = "Chelsea",
     hours_ahead: float = 10.0,
     with_pinnacle: bool = True,
+    ref: datetime = NOW,
 ) -> dict[str, Any]:
     """构造一个 The Odds API `/sports/{key}/odds` 风格的事件。"""
     from datetime import timezone
+    from src.data.schema import to_bjt_aware
 
-    ct = (NOW + timedelta(hours=hours_ahead)).astimezone(timezone.utc)
+    ct = (to_bjt_aware(ref) + timedelta(hours=hours_ahead)).astimezone(timezone.utc)
     ev: dict[str, Any] = {
         "id": "ev_001",
         "home_team": home,
@@ -655,11 +668,12 @@ def test_fetch_odds_api_skips_silently_without_api_key(tmp_path: Path, monkeypat
 # --------------------------------------------------------------------------------------
 # 7b. 额度止血：大厅兜底必须用 0 额度 /events 接口，严禁 /odds
 # --------------------------------------------------------------------------------------
-def _events_endpoint_payload() -> list[dict[str, Any]]:
+def _events_endpoint_payload(ref: datetime = NOW) -> list[dict[str, Any]]:
     """The Odds API `/sports/{key}/events` 精简结构（无 bookmakers 字段）。"""
     from datetime import timezone
+    from src.data.schema import to_bjt_aware
 
-    ct = (NOW + timedelta(hours=10)).astimezone(timezone.utc)
+    ct = (to_bjt_aware(ref) + timedelta(hours=10)).astimezone(timezone.utc)
     return [
         {
             "id": "ev_events_001",
@@ -672,8 +686,8 @@ def _events_endpoint_payload() -> list[dict[str, Any]]:
             "id": "ev_events_002",
             "home_team": "Real Madrid",
             "away_team": "Barcelona",
-            # 超出 3 天窗口（NOW + 100h），应被过滤
-            "commence_time": (NOW + timedelta(hours=100)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            # 超出 3 天窗口（ref + 100h），应被过滤
+            "commence_time": (to_bjt_aware(ref) + timedelta(hours=100)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         },
     ]
 
@@ -737,7 +751,8 @@ def test_events_endpoint_fixture_prices_safely_via_price_match() -> None:
     from src.engine_service import FairOddsPricingService
 
     svc = FairOddsPricingService(engine_root / "data")
-    fx = ffb.parse_odds_api_events(_events_endpoint_payload(), "英超", now=bjt_now_naive(), horizon_days=3)[0]
+    live_now = bjt_now_naive()
+    fx = ffb.parse_odds_api_events(_events_endpoint_payload(ref=live_now), "英超", now=live_now, horizon_days=3)[0]
 
     out = svc.price_match(
         league=fx.pool_code,
@@ -829,7 +844,8 @@ def test_odds_api_fixture_prices_safely_via_price_match() -> None:
     from src.engine_service import FairOddsPricingService
 
     svc = FairOddsPricingService(engine_root / "data")
-    fx = ffb.parse_odds_api_events([_odds_api_event()], "英超", now=bjt_now_naive(), horizon_days=3)[0]
+    live_now = bjt_now_naive()
+    fx = ffb.parse_odds_api_events([_odds_api_event(ref=live_now)], "英超", now=live_now, horizon_days=3)[0]
 
     # 完全复刻 app.py 大厅的调用方式（had_odds 传给 open_1x2/live_1x2，hhad 保持 None）
     out = svc.price_match(
@@ -917,3 +933,82 @@ def test_price_match_survives_two_element_hhad_odds() -> None:
     )
     assert len(out.fair_odds_1x2) == 3
     assert all(o > 1.0 for o in out.fair_odds_1x2)
+
+
+# --------------------------------------------------------------------------------------
+# 8. 专项回归：时区 UTC 转换 / Gist 文件名统一 / ESPN 403 短路 / 队名防误匹配
+# --------------------------------------------------------------------------------------
+def test_fetch_odds_api_converts_bjt_to_utc_for_commence_params(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """回归：北京时间 NOW (20:00 BJT) 必须转换为 UTC (12:00Z) 发送给 The Odds API，绝不能错位 8 小时。"""
+    monkeypatch.delenv("THE_ODDS_API_KEY", raising=False)
+    cfg_path = tmp_path / "raw_live" / "odds_api_config.json"
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg_path.write_text(json.dumps({"the_odds_api_key": "fake_key_tz"}), encoding="utf-8")
+
+    captured_params: list[dict[str, Any]] = []
+
+    def fake_get(url, params=None, headers=None, timeout=None, **kwargs):
+        captured_params.append(dict(params or {}))
+        return _CapturingResponse(200, _events_endpoint_payload(ref=NOW))
+
+    monkeypatch.setattr("requests.get", fake_get)
+    got = ffb.fetch_odds_api_upcoming_fixtures(tmp_path, now=NOW, days_ahead=3, sport_keys=["soccer_epl"])
+
+    assert len(captured_params) == 1
+    assert captured_params[0]["commenceTimeFrom"] == "2026-12-08T12:00:00Z"
+    assert captured_params[0]["commenceTimeTo"] == "2026-12-11T12:00:00Z"
+    assert len(got) == 1
+
+
+def test_pull_snapshot_reads_unified_cloud_sync_filename_and_legacy_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """回归：pull_live_fixtures_snapshot 必须读取 cloud_sync 写入的 fair_odds_live_fixtures.json，并兼容旧文件名。"""
+    from src.backtest import cloud_sync as cs
+
+    assert ffb.SNAPSHOT_FILENAME == cs.FIXTURES_FILENAME == "fair_odds_live_fixtures.json"
+
+    server = _FakeGistServer()
+    server.install(monkeypatch)
+    _enable_gist(monkeypatch, "gid_unified")
+
+    primary_payload = ffb.build_snapshot_payload([_fixture(hours_ahead=5, home="阿森纳", away="切尔西")], now=NOW)
+    legacy_payload = ffb.build_snapshot_payload([_fixture(hours_ahead=7, home="利物浦", away="埃弗顿")], now=NOW)
+    server.add_gist(
+        "gid_unified",
+        {
+            cs.LEDGER_FILENAME: LEDGER_CONTENT,
+            cs.FIXTURES_FILENAME: json.dumps(primary_payload, ensure_ascii=False),
+            ffb.LEGACY_SNAPSHOT_FILENAME: json.dumps(legacy_payload, ensure_ascii=False),
+        },
+    )
+
+    got = ffb.pull_live_fixtures_snapshot(tmp_path, now=NOW)
+    assert {f.home_team for f in got} == {"阿森纳", "利物浦"}
+
+
+def test_fetch_espn_short_circuits_extra_slugs_on_403(monkeypatch: pytest.MonkeyPatch) -> None:
+    """回归：ESPN 主力联赛全部 403 被 WAF 拦截时，必须立即短路，不再浪费请求打补充联赛。"""
+    requested_urls: list[str] = []
+
+    def fake_get(url, headers=None, timeout=None, **kwargs):
+        requested_urls.append(url)
+        return _CapturingResponse(403, {})
+
+    monkeypatch.setattr("requests.get", fake_get)
+    got = ffb.fetch_espn_upcoming_fixtures(now=NOW, days_ahead=3)
+
+    assert got == []
+    assert len(requested_urls) == len(ffb.ESPN_LEAGUE_SLUGS)
+
+
+def test_align_team_name_to_cn_avoids_ambiguous_token_collisions() -> None:
+    """回归：禁止用泛化短词（inter/paris/real）把无关球队误映射为国米/大巴黎/皇马。"""
+    assert ffb.align_team_name_to_cn("Inter Miami") == "Inter Miami"
+    assert ffb.align_team_name_to_cn("Inter Miami CF") == "Inter Miami CF"
+    assert ffb.align_team_name_to_cn("Real Salt Lake") == "Real Salt Lake"
+    assert ffb.align_team_name_to_cn("Paris FC") != "巴黎圣日耳曼"
+    assert ffb.align_team_name_to_cn("Liverpool FC") == "利物浦"
+    assert ffb.align_team_name_to_cn("Arsenal") == "阿森纳"

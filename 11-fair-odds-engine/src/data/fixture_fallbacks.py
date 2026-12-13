@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import json
 import logging
 import os
@@ -39,8 +39,9 @@ UA = (
     "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 )
 
-# Gist 中的独立赛程快照文件名（严禁与账本 JSON 混用/覆盖）
-SNAPSHOT_FILENAME = "live_fixtures_snapshot.json"
+# Gist 中的独立赛程快照文件名（与 cloud_sync.FIXTURES_FILENAME 统一，严禁触碰账本 JSON）
+SNAPSHOT_FILENAME = "fair_odds_live_fixtures.json"
+LEGACY_SNAPSHOT_FILENAME = "live_fixtures_snapshot.json"
 SNAPSHOT_VERSION = 1
 
 DEFAULT_TIMEOUT_SEC = 9
@@ -388,7 +389,9 @@ def _locate_gist_id(cfg: Any, data_dir: str | Path, timeout_sec: float = DEFAULT
         if (
             g.get("description") == cs.GIST_DESCRIPTION
             or cs.LEDGER_FILENAME in files
+            or cs.FIXTURES_FILENAME in files
             or SNAPSHOT_FILENAME in files
+            or LEGACY_SNAPSHOT_FILENAME in files
         ):
             gid = str(g.get("id") or "").strip()
             if not gid:
@@ -464,7 +467,7 @@ def pull_live_fixtures_snapshot(
     now: datetime | None = None,
     horizon_days: float = 5.0,
 ) -> list[UpcomingFixture]:
-    """从 Gist 独立文件读取最近一次同步的赛程快照（失败一律返回空列表）。"""
+    """从 Gist 独立文件读取最近一次同步的赛程快照（统一读取 fair_odds_live_fixtures.json 并向后兼容旧文件名）。"""
     try:
         cfg = _resolve_sync_cfg(data_dir)
         if not getattr(cfg, "is_enabled", False):
@@ -483,20 +486,29 @@ def pull_live_fixtures_snapshot(
             return []
         resp.raise_for_status()
         files = (resp.json() or {}).get("files") or {}
-        entry = files.get(SNAPSHOT_FILENAME)
-        if not isinstance(entry, dict):
+
+        candidate_names = list(dict.fromkeys([cs.FIXTURES_FILENAME, SNAPSHOT_FILENAME, LEGACY_SNAPSHOT_FILENAME]))
+        parsed_groups: list[list[UpcomingFixture]] = []
+        for fname in candidate_names:
+            entry = files.get(fname)
+            if not isinstance(entry, dict):
+                continue
+            raw: Any = entry.get("content") or ""
+            if entry.get("truncated") and entry.get("raw_url"):
+                try:
+                    raw = requests.get(
+                        str(entry["raw_url"]),
+                        headers=cs._gist_headers(cfg.token),
+                        timeout=timeout_sec,
+                    ).text
+                except Exception:
+                    pass
+            parsed = parse_snapshot_payload(raw, now=now, horizon_days=horizon_days)
+            if parsed:
+                parsed_groups.append(parsed)
+        if not parsed_groups:
             return []
-        raw: Any = entry.get("content") or ""
-        if entry.get("truncated") and entry.get("raw_url"):
-            try:
-                raw = requests.get(
-                    str(entry["raw_url"]),
-                    headers=cs._gist_headers(cfg.token),
-                    timeout=timeout_sec,
-                ).text
-            except Exception:
-                pass
-        return parse_snapshot_payload(raw, now=now, horizon_days=horizon_days)
+        return merge_fixture_lists(*parsed_groups)
     except Exception as exc:
         logger.info("读取 Gist 赛程快照失败（已优雅降级）: %s", exc)
         return []
@@ -546,8 +558,85 @@ def _pick_cn_candidate(candidates: list[str], known_cn_teams: set[str] | None = 
     return max(candidates, key=len)
 
 
+_TEAM_STOP_TOKENS: frozenset[str] = frozenset(
+    {
+        "fc",
+        "cf",
+        "sc",
+        "ac",
+        "afc",
+        "fk",
+        "sk",
+        "cd",
+        "ud",
+        "sd",
+        "rc",
+        "as",
+        "ss",
+        "sv",
+        "vfb",
+        "vfl",
+        "tsv",
+        "tsg",
+        "rb",
+        "club",
+        "de",
+        "la",
+        "el",
+        "the",
+    }
+)
+
+_AMBIGUOUS_SINGLE_TOKENS: frozenset[str] = frozenset(
+    {
+        "inter",
+        "paris",
+        "milan",
+        "real",
+        "united",
+        "city",
+        "sporting",
+        "atletico",
+        "athletic",
+        "olympique",
+        "racing",
+        "union",
+        "dynamo",
+        "sparta",
+        "rapid",
+        "royal",
+        "central",
+        "nacional",
+        "america",
+        "rovers",
+        "wanderers",
+        "albion",
+        "town",
+        "county",
+        "forest",
+        "villa",
+        "palace",
+        "red",
+        "blue",
+        "saint",
+        "san",
+        "santa",
+        "new",
+        "west",
+        "east",
+        "north",
+        "south",
+    }
+)
+
+
+def _meaningful_tokens(norm_name: str) -> tuple[str, ...]:
+    tokens = [t for t in norm_name.split() if t and t not in _TEAM_STOP_TOKENS]
+    return tuple(tokens)
+
+
 def align_team_name_to_cn(raw_name: str, known_cn_teams: set[str] | None = None) -> str:
-    """把 ESPN 英文队名对齐到项目/体彩统一中文队名；无法对齐时保留英文原名（保证不丢比赛）。"""
+    """把英文队名对齐到项目/体彩统一中文队名；无法对齐时保留英文原名（保证不丢比赛）。"""
     name = str(raw_name or "").strip()
     if not name:
         return ""
@@ -568,15 +657,40 @@ def align_team_name_to_cn(raw_name: str, known_cn_teams: set[str] | None = None)
     if exact:
         return _pick_cn_candidate(exact, known_cn_teams)
 
-    # 宽松包含匹配（如 "Paris Saint Germain FC" vs "paris saint germain"）
-    hits: list[str] = []
+    # 词边界匹配：仅允许完整词集包含（避免 "Inter Miami" 误匹配 "inter" -> 国际米兰，或 "Paris FC" 误匹配巴黎圣日耳曼）
+    norm_tokens = _meaningful_tokens(norm)
+    if not norm_tokens:
+        return name
+    norm_set = set(norm_tokens)
+
+    best_score: tuple[int, int] | None = None
+    best_hits: list[str] = []
     for key, cns in index.items():
-        if len(key) < 4:
+        key_tokens = _meaningful_tokens(key)
+        if not key_tokens:
             continue
-        if key in norm or norm in key:
-            hits.extend(cns)
-    if hits:
-        return _pick_cn_candidate(list(dict.fromkeys(hits)), known_cn_teams)
+        key_set = set(key_tokens)
+        if norm_set == key_set:
+            score = (len(key_set), 0)
+        elif key_set.issubset(norm_set) or norm_set.issubset(key_set):
+            smaller = key_set if len(key_set) <= len(norm_set) else norm_set
+            if len(smaller) == 1:
+                only_tok = next(iter(smaller))
+                if len(only_tok) < 5 or only_tok in _AMBIGUOUS_SINGLE_TOKENS:
+                    continue
+            diff = abs(len(norm_set) - len(key_set))
+            score = (len(smaller), -diff)
+        else:
+            continue
+
+        if best_score is None or score > best_score:
+            best_score = score
+            best_hits = list(cns)
+        elif score == best_score:
+            best_hits.extend(cns)
+
+    if best_hits:
+        return _pick_cn_candidate(list(dict.fromkeys(best_hits)), known_cn_teams)
     return name
 
 
@@ -694,7 +808,7 @@ def fetch_espn_upcoming_fixtures(
 
     date_range = f"{ref:%Y%m%d}-{(ref + timedelta(days=max(1, days_ahead))):%Y%m%d}"
 
-    def _fetch_one(item: tuple[str, str]) -> list[UpcomingFixture]:
+    def _fetch_one(item: tuple[str, str]) -> tuple[list[UpcomingFixture], int]:
         slug, comp_name = item
         url = f"{ESPN_SCOREBOARD_API.format(slug=slug)}?dates={date_range}"
         try:
@@ -704,14 +818,10 @@ def fetch_espn_upcoming_fixtures(
                 timeout=timeout_sec,
             )
             if resp.status_code != 200:
-                _log(f"Tier3a ESPN {slug}({comp_name})：HTTP {resp.status_code}，跳过")
-                return []
+                return [], int(resp.status_code)
             payload = resp.json()
-        except Exception as exc:
-            _log(f"Tier3a ESPN {slug}({comp_name})：请求异常: {_short_err(f'{type(exc).__name__}: {exc}')}")
-            return []
-        raw_events = payload.get("events") if isinstance(payload, dict) else None
-        raw_count = len(raw_events) if isinstance(raw_events, list) else 0
+        except Exception:
+            return [], -1
         try:
             parsed = parse_espn_scoreboard(
                 payload,
@@ -721,33 +831,44 @@ def fetch_espn_upcoming_fixtures(
                 horizon_days=float(days_ahead),
                 known_cn_teams=known_cn_teams,
             )
-            _log(f"Tier3a ESPN {slug}({comp_name})：HTTP 200，原始事件 {raw_count} 个，过滤后未来未开球 {len(parsed)} 场")
-            return parsed
-        except Exception as exc:
-            _log(f"Tier3a ESPN {slug}({comp_name})：解析异常（原始 {raw_count} 个）: {_short_err(f'{type(exc).__name__}: {exc}')}")
-            return []
+            return parsed, 200
+        except Exception:
+            return [], -2
 
-    collected: list[UpcomingFixture] = []
+    def _run_batch(batch_items: list[tuple[str, str]], workers: int) -> tuple[list[UpcomingFixture], int, int]:
+        batch_fixtures: list[UpcomingFixture] = []
+        ok_cnt = 0
+        forbidden_cnt = 0
+        try:
+            with ThreadPoolExecutor(max_workers=min(workers, len(batch_items))) as pool:
+                results = list(pool.map(_fetch_one, batch_items))
+        except Exception:
+            results = [_fetch_one(it) for it in batch_items]
+        for fx_list, code in results:
+            if code == 200:
+                ok_cnt += 1
+                batch_fixtures.extend(fx_list)
+            elif code == 403:
+                forbidden_cnt += 1
+        return batch_fixtures, ok_cnt, forbidden_cnt
+
     items = list(slugs.items())
-    try:
-        with ThreadPoolExecutor(max_workers=min(8, len(items))) as pool:
-            for batch in pool.map(_fetch_one, items):
-                collected.extend(batch)
-    except Exception as exc:
-        _log(f"Tier3a ESPN：并行拉取异常（降级串行）: {_short_err(f'{type(exc).__name__}: {exc}')}")
-        for item in items:
-            collected.extend(_fetch_one(item))
-
-    if not collected:
-        # 主力联赛全空时，再尝试一次补充联赛批次
-        extras = list(ESPN_EXTRA_SLUGS.items())
-        if extras:
-            try:
-                with ThreadPoolExecutor(max_workers=min(6, len(extras))) as pool:
-                    for batch in pool.map(_fetch_one, extras):
-                        collected.extend(batch)
-            except Exception:
-                pass
+    collected, ok_cnt, forbidden_cnt = _run_batch(items, workers=8)
+    if forbidden_cnt > 0 and ok_cnt == 0:
+        _log(f"Tier3a ESPN 主力 {len(items)} 联赛全部被拦截（HTTP 403={forbidden_cnt}），已短路跳过补充联赛")
+    else:
+        _log(f"Tier3a ESPN 主力 {len(items)} 联赛：成功 {ok_cnt} 个，命中未来未开球 {len(collected)} 场")
+        if not collected and league_slugs is None:
+            # 仅在主力联赛未被 403 拦截但确无赛程时，再尝试补充联赛批次
+            extras = list(ESPN_EXTRA_SLUGS.items())
+            if extras:
+                extra_fx, extra_ok, extra_403 = _run_batch(extras, workers=6)
+                collected.extend(extra_fx)
+                _log(
+                    f"Tier3a ESPN 补充 {len(extras)} 联赛：成功 {extra_ok} 个"
+                    + (f"，HTTP 403={extra_403}" if extra_403 else "")
+                    + f"，命中未来未开球 {len(extra_fx)} 场"
+                )
 
     return merge_fixture_lists(filter_future_fixtures(collected, now=ref, horizon_days=float(days_ahead)))
 
@@ -932,8 +1053,10 @@ def fetch_odds_api_upcoming_fixtures(
     if not keys:
         return []
 
-    commence_from = ref.strftime("%Y-%m-%dT%H:%M:%SZ")
-    commence_to = (ref + timedelta(days=max(1, days_ahead))).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # ref 为北京时间 naive，The Odds API 的 commenceTimeFrom/To 要求 UTC ISO8601（必须减 8 小时转 UTC）
+    ref_utc = to_bjt_aware(ref).astimezone(timezone.utc)
+    commence_from = ref_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    commence_to = (ref_utc + timedelta(days=max(1, days_ahead))).strftime("%Y-%m-%dT%H:%M:%SZ")
     base_url = "https://api.the-odds-api.com/v4/sports"
 
     def _fetch_one(sk: str) -> list[UpcomingFixture]:
@@ -1138,16 +1261,19 @@ def resolve_upcoming_fixtures(
         diag_parts.append(f"OddsAPI(未来{len(odds_api_future)}场)")
         _log(f"Tier3b 海外平博OddsAPI赛程源：未来未开球 {len(odds_api_future)} 场")
         if odds_api_future:
-            # ESPN 与 Odds API 合并去重（Odds API 自带平博盘口，优先级更高）
+            # ESPN 与 Odds API 合并去重（Odds API 优先级更高）
             merged = merge_fixture_lists(odds_api_future, merge_fixture_lists(direct, espn_future))
             n_future = len(filter_future_fixtures(merged, now=ref, horizon_days=espn_horizon_days))
+            has_any_odds = any(f.had_odds is not None for f in odds_api_future)
+            odds_hint = (
+                "（已附带平博参考盘口，可点『定向刷新平博』补充亚盘/大小球）"
+                if has_any_odds
+                else "（0 额度免费赛程，暂无盘口，可点『定向刷新平博』按需拉取实时盘口）"
+            )
             return FixtureResolution(
                 fixtures=merged,
                 source=SOURCE_ODDS_API,
-                note=(
-                    f"国内直连与云端快照均无未来场次，已启用海外平博兜底源：{n_future} 场"
-                    "（已带平博盘口，可点『定向刷新平博』补全体彩盘口）"
-                ),
+                note=f"国内直连与云端快照均无未来场次，已启用海外平博兜底源：{n_future} 场{odds_hint}",
                 use_rolling_archive=False,
                 direct_error=direct_error,
                 espn_used=bool(espn_future),

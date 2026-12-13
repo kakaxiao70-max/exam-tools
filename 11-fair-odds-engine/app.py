@@ -127,7 +127,7 @@ with _IMPORT_LOCK:
         save_odds_api_key,
     )
     from src.data.sporttery_realtime import MAINSTREAM_TOURNAMENT_CATEGORIES, UpcomingFixture  # noqa: E402
-    from src.data.fixture_fallbacks import SOURCE_DIRECT  # noqa: E402
+    from src.data.fixture_fallbacks import SOURCE_ARCHIVE, SOURCE_DIRECT  # noqa: E402
     from src.data.squad_valuation import get_national_squad_value_meur  # noqa: E402
     from src.data.understat_xg import UnderstatXGClient  # noqa: E402
     from src.engine_service import (  # noqa: E402
@@ -175,8 +175,8 @@ def get_pricing_service(_ver: int = 20, _sig: int = 0) -> FairOddsPricingService
     return FairOddsPricingService(ENGINE_ROOT / "data")
 
 
-@st.cache_data(ttl=1800)
-def _cached_today_upcoming_payload(_ver: int = 23, _sig: int = 0) -> dict:
+@st.cache_data(ttl=600)
+def _cached_today_upcoming_payload(_ver: int = 24, _sig: int = 0) -> dict:
     """以纯基础字典列表缓存今日全球实时待赛列表与本次生效的数据来源，彻底杜绝热重载后 dataclass Pickle 序列化报错。"""
     _svc = get_pricing_service(_sig=_SRC_SIG_HASH)
     _fixtures = _svc.fetch_today_upcoming(include_leisu=True)
@@ -189,7 +189,7 @@ def _cached_today_upcoming_payload(_ver: int = 23, _sig: int = 0) -> dict:
 
 
 def cached_today_upcoming() -> list[UpcomingFixture]:
-    """缓存 3 分钟的今日全球实时待赛列表（体彩 + 雷速 + Gist 快照 + 海外兜底源 + 近36h归档 + 半全场HAFU）。"""
+    """缓存 10 分钟的今日全球实时待赛列表（体彩 + 雷速 + Gist 快照 + 海外兜底源 + 近36h归档 + 半全场HAFU）。"""
     return [UpcomingFixture(**row) for row in _cached_today_upcoming_payload(_sig=_SRC_SIG_HASH).get("fixtures", [])]
 
 
@@ -498,18 +498,25 @@ with tab_live:
     upcoming_list = cached_today_upcoming()
     _fx_src, _fx_src_note, _fx_tier_diag = cached_fixture_source_info()
 
-    # ===== 赛程来源状态提示（无论是否 0 场都强制显示，杜绝黑箱失败）=====
-    if _fx_src:
-        _fx_src_line = f"**赛程来源：{_fx_src}** ｜ {_fx_src_note}" if _fx_src_note else f"**赛程来源：{_fx_src}**"
-        if _fx_tier_diag:
-            _fx_src_line += f"\n\n> 降级链路：`{_fx_tier_diag}`"
-        if _fx_src == SOURCE_DIRECT:
-            st.caption(_fx_src_line)
+    # ===== 赛程来源状态提示与手动刷新（无论是否 0 场都清晰展示，杜绝黑箱失败）=====
+    _src_c1, _src_c2 = st.columns([6.2, 1.0], vertical_alignment="center")
+    with _src_c1:
+        if _fx_src:
+            _fx_src_line = f"**赛程来源：{_fx_src}** ｜ {_fx_src_note}" if _fx_src_note else f"**赛程来源：{_fx_src}**"
+            if _fx_tier_diag and _fx_src != SOURCE_DIRECT:
+                _fx_src_line += f"\n\n降级链路：`{_fx_tier_diag}`"
+            if _fx_src == SOURCE_DIRECT:
+                st.caption(_fx_src_line)
+            elif _fx_src == SOURCE_ARCHIVE:
+                st.warning(_fx_src_line)
+            else:
+                st.info(_fx_src_line)
         else:
-            st.warning(_fx_src_line)
-    else:
-        # 极端情况：来源标签为空（理论上不应发生），也强制提示
-        st.warning("**赛程来源：未知** ｜ 赛程拉取链路未返回数据来源标签，建议检查控制台日志。")
+            st.warning("**赛程来源：未知** ｜ 赛程拉取链路未返回数据来源标签，建议点右侧刷新或检查控制台日志。")
+    with _src_c2:
+        if st.button(":material/refresh: 刷新赛程", key="btn_refresh_live_fixtures", use_container_width=True):
+            cached_today_upcoming.clear()
+            st.rerun()
     if not upcoming_list:
         st.info("当前时段暂无待赛场次（或处于休赛日间隙），可前往右侧『单场精算定价与亚盘看盘』自由选择任意球队对阵分析。")
     else:
