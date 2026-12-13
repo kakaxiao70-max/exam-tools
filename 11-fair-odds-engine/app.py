@@ -170,13 +170,13 @@ inject_institutional_theme_css()
 
 
 @st.cache_resource
-def get_pricing_service(_ver: int = 20, _sig: int = 0) -> FairOddsPricingService:
+def get_pricing_service(_ver: int = 21, _sig: int = 0) -> FairOddsPricingService:
     """初始化精算服务（自动绑定源码签名哈希，任何 src/*.py 热更新后自动重建实例，杜绝持有旧类引用）。"""
     return FairOddsPricingService(ENGINE_ROOT / "data")
 
 
 @st.cache_data(ttl=600)
-def _cached_today_upcoming_payload(_ver: int = 24, _sig: int = 0) -> dict:
+def _cached_today_upcoming_payload(_ver: int = 25, _sig: int = 0) -> dict:
     """以纯基础字典列表缓存今日全球实时待赛列表与本次生效的数据来源，彻底杜绝热重载后 dataclass Pickle 序列化报错。"""
     _svc = get_pricing_service(_sig=_SRC_SIG_HASH)
     _fixtures = _svc.fetch_today_upcoming(include_leisu=True)
@@ -705,7 +705,7 @@ with tab_live:
                 else None
             )
 
-            out = service.price_match(
+            _pm_kwargs = dict(
                 league=fx.pool_code,
                 home_team=fx.home_team,
                 away_team=fx.away_team,
@@ -728,8 +728,11 @@ with tab_live:
                 kelly_fraction=kelly_frac,
                 bankroll=bankroll,
                 lineup_impact=fx_lineup,
-                competition=fx.competition,
             )
+            try:
+                out = service.price_match(**_pm_kwargs, competition=fx.competition)
+            except TypeError:
+                out = service.price_match(**_pm_kwargs)
             bo = out.best_opportunity or {}
             ev_val = float(bo.get("预期收益率 EV", -1.0)) if bo else -1.0
             min_ev_bo = float(bo.get("动态EV门槛", 0.025)) if bo else 0.025
