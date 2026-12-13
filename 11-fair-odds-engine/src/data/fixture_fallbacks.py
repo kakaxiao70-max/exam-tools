@@ -876,7 +876,7 @@ def fetch_espn_upcoming_fixtures(
 # --------------------------------------------------------------------------------------
 # 海外平博兜底源（The Odds API：与 ESPN 互为补充，且自带平博盘口）
 # --------------------------------------------------------------------------------------
-# 主力联赛 sport_key 列表（与 odds_autofill SPORT_KEY_MAP 对齐，仅取未来 3 天有赛事的主流联赛）
+# 主力联赛 sport_key 列表（与 odds_autofill SPORT_KEY_MAP 对齐，/events 接口 0 额度，覆盖欧战/五大联赛/次级/亚太/美洲主流联赛）
 ODDS_API_FALLBACK_SPORT_KEYS: list[str] = [
     "soccer_uefa_champs_league",
     "soccer_uefa_europa_league",
@@ -887,11 +887,19 @@ ODDS_API_FALLBACK_SPORT_KEYS: list[str] = [
     "soccer_italy_serie_a",
     "soccer_france_ligue_one",
     "soccer_efl_champ",
+    "soccer_germany_bundesliga2",
     "soccer_netherlands_eredivisie",
     "soccer_portugal_primeira_liga",
+    "soccer_japan_j_league",
+    "soccer_australia_aleague",
+    "soccer_korea_kleague1",
+    "soccer_saudi_arabia_pro_league",
+    "soccer_brazil_campeonato",
+    "soccer_argentina_primera_division",
+    "soccer_usa_mls",
 ]
 
-# sport_key -> 项目统一赛事代码（用于 UpcomingFixture.competition）
+# sport_key -> 项目统一赛事代码（与 odds_autofill.SPORT_KEY_MAP 严格对齐，便于「定向刷新平博」自动命中）
 ODDS_API_SPORT_KEY_TO_COMP: dict[str, str] = {
     "soccer_uefa_champs_league": "欧冠",
     "soccer_uefa_europa_league": "欧罗巴",
@@ -902,8 +910,16 @@ ODDS_API_SPORT_KEY_TO_COMP: dict[str, str] = {
     "soccer_italy_serie_a": "意甲",
     "soccer_france_ligue_one": "法甲",
     "soccer_efl_champ": "英冠",
+    "soccer_germany_bundesliga2": "德乙",
     "soccer_netherlands_eredivisie": "荷甲",
     "soccer_portugal_primeira_liga": "葡超",
+    "soccer_japan_j_league": "日职",
+    "soccer_australia_aleague": "澳超",
+    "soccer_korea_kleague1": "韩职",
+    "soccer_saudi_arabia_pro_league": "沙职",
+    "soccer_brazil_campeonato": "巴甲",
+    "soccer_argentina_primera_division": "阿甲",
+    "soccer_usa_mls": "美职",
 }
 
 
@@ -1099,7 +1115,7 @@ def fetch_odds_api_upcoming_fixtures(
 
     collected: list[UpcomingFixture] = []
     try:
-        with ThreadPoolExecutor(max_workers=min(5, len(keys))) as pool:
+        with ThreadPoolExecutor(max_workers=min(8, len(keys))) as pool:
             for batch in pool.map(_fetch_one, keys):
                 collected.extend(batch)
     except Exception as exc:
